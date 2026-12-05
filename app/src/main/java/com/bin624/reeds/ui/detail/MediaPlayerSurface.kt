@@ -1,27 +1,44 @@
 package com.bin624.reeds.ui.detail
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AlertDialog
-import androidx.compose.material.Slider
+import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.material.icons.outlined.SkipPrevious
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -44,7 +61,6 @@ internal fun MediaPlayerSurface(
     onSelectEpisode: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     var controlsVisible by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
@@ -67,7 +83,8 @@ internal fun MediaPlayerSurface(
             if (!dragging) position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.takeIf { it > 0L } ?: 0L
             val videoSize = player.videoSize
-            resolution = if (videoSize.width > 0 && videoSize.height > 0) "${videoSize.width} × ${videoSize.height}" else "视频信息加载中"
+            resolution = if (videoSize.width > 0 && videoSize.height > 0)
+                "${videoSize.width} × ${videoSize.height}" else "视频信息加载中"
             delay(500)
         }
     }
@@ -105,13 +122,24 @@ internal fun MediaPlayerSurface(
         if (error != null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("播放失败：$error", color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("点击重试", Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xAA222222)).clickable(onClick = onRetry).padding(horizontal = 18.dp, vertical = 8.dp), color = Color.White, fontSize = 12.sp)
+                Text(
+                    "点击重试",
+                    Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xAA222222))
+                        .clickable(onClick = onRetry).padding(horizontal = 18.dp, vertical = 8.dp),
+                    color = Color.White, fontSize = 12.sp
+                )
             }
         }
 
         if (locked) {
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = 18.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x99000000)).clickable { locked = false; controlsVisible = true }.padding(12.dp)) {
-                Text("解锁", color = Color.White, fontSize = 13.sp)
+            PlayerIconControl(
+                icon = Icons.Outlined.LockOpen,
+                description = "解锁",
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 18.dp),
+                size = 46.dp
+            ) {
+                locked = false
+                controlsVisible = true
             }
         } else if (controlsVisible) {
             Column(
@@ -124,50 +152,86 @@ internal fun MediaPlayerSurface(
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("$title  $episode", color = Color.White, fontSize = if (landscape) 17.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            "$title  $episode", color = Color.White,
+                            fontSize = if (landscape) 17.sp else 14.sp,
+                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
                         Text(resolution, color = Color(0xFFDDDDDD), fontSize = 11.sp)
                     }
                     if (landscape) {
-                        PlayerTextControl("片头") { player.seekTo((player.currentPosition + 85_000L).coerceAtMost(player.duration.coerceAtLeast(0L))) }
-                        PlayerTextControl("片尾") { player.seekTo((player.duration - 90_000L).coerceAtLeast(0L)) }
+                        PlayerTextControl("片头") {
+                            player.seekTo((player.currentPosition + 85_000L).coerceAtMost(player.duration.coerceAtLeast(0L)))
+                        }
+                        PlayerTextControl("片尾") {
+                            player.seekTo((player.duration - 90_000L).coerceAtLeast(0L))
+                        }
                         PlayerTextControl("${speed}x") { showSpeed = true }
-                        PlayerTextControl("锁定") { locked = true; controlsVisible = false }
+                        PlayerIconControl(Icons.Outlined.Lock, "锁定") {
+                            locked = true
+                            controlsVisible = false
+                        }
                     } else {
-                        PlayerTextControl("全屏") { onEnterFullscreen() }
+                        PlayerIconControl(Icons.Outlined.Fullscreen, "全屏") { onEnterFullscreen() }
                     }
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(if (landscape) 12.dp else 5.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(formatPlayerTime(position), color = Color.White, fontSize = if (landscape) 16.sp else 12.sp)
-                        Slider(
-                            value = if (duration > 0L) position.coerceIn(0L, duration).toFloat() else 0f,
-                            onValueChange = { dragging = true; position = it.toLong() },
-                            onValueChangeFinished = { player.seekTo(position); dragging = false },
-                            valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-                            modifier = Modifier.weight(1f).height(26.dp)
+                        PlayerProgressBar(
+                            position = position,
+                            duration = duration,
+                            onSeekStart = { dragging = true },
+                            onSeek = { position = it },
+                            onSeekFinished = { player.seekTo(it); dragging = false },
+                            modifier = Modifier.weight(1f)
                         )
                         Text(formatPlayerTime(duration), color = Color.White, fontSize = if (landscape) 16.sp else 12.sp)
                     }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 26.dp else 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (landscape) PlayerTextControl("上一集") { if (currentEpisodeIndex > 0) onSelectEpisode(currentEpisodeIndex - 1) }
-                            PlayerTextControl(if (player.isPlaying) "暂停" else "播放") { if (player.isPlaying) player.pause() else player.play() }
-                            if (landscape) PlayerTextControl("下一集") { if (currentEpisodeIndex in 0 until episodes.lastIndex) onSelectEpisode(currentEpisodeIndex + 1) }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(if (landscape) 20.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(if (landscape) 26.dp else 18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             if (landscape) {
-                                PlayerTextControl("画面比例") {
+                                PlayerIconControl(Icons.Outlined.SkipPrevious, "上一集", enabled = currentEpisodeIndex > 0) {
+                                    if (currentEpisodeIndex > 0) onSelectEpisode(currentEpisodeIndex - 1)
+                                }
+                            }
+                            PlayerIconControl(
+                                if (player.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                if (player.isPlaying) "暂停" else "播放",
+                                size = if (landscape) 48.dp else 42.dp
+                            ) {
+                                if (player.isPlaying) player.pause() else player.play()
+                            }
+                            if (landscape) {
+                                PlayerIconControl(Icons.Outlined.SkipNext, "下一集", enabled = currentEpisodeIndex in 0 until episodes.lastIndex) {
+                                    if (currentEpisodeIndex in 0 until episodes.lastIndex) onSelectEpisode(currentEpisodeIndex + 1)
+                                }
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(if (landscape) 20.dp else 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (landscape) {
+                                PlayerIconControl(Icons.Outlined.AspectRatio, "画面比例") {
                                     resizeMode = when (resizeMode) {
                                         AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                                         AspectRatioFrameLayout.RESIZE_MODE_FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                                         else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                                     }
                                 }
-                                PlayerTextControl("选集") { showEpisodes = true }
-                                PlayerTextControl("退出全屏") { onExitFullscreen() }
+                                PlayerIconControl(Icons.Outlined.VideoLibrary, "选集") { showEpisodes = true }
+                                PlayerIconControl(Icons.Outlined.FullscreenExit, "退出全屏") { onExitFullscreen() }
                             } else {
-                                PlayerTextControl("全屏") { onEnterFullscreen() }
+                                PlayerIconControl(Icons.Outlined.Fullscreen, "全屏") { onEnterFullscreen() }
                             }
                         }
                     }
@@ -222,12 +286,70 @@ internal fun MediaPlayerSurface(
 }
 
 @Composable
-private fun PlayerTextControl(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 7.dp, vertical = 6.dp),
-        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium
-    )
+private fun PlayerIconControl(
+    icon: ImageVector,
+    description: String,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(50))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = if (enabled) Color.White else Color(0xFF777777),
+            modifier = Modifier.size(if (size >= 46.dp) 29.dp else 24.dp)
+        )
+    }
+}
+
+@Composable
+private fun PlayerProgressBar(
+    position: Long,
+    duration: Long,
+    onSeekStart: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onSeekFinished: (Long) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val safeDuration = duration.coerceAtLeast(1L)
+    val fraction = (position.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+    val blue = Color(0xFF2196F3)
+    BoxWithConstraints(
+        modifier = modifier.height(26.dp)
+            .pointerInput(safeDuration) {
+                detectTapGestures { offset ->
+                    val next = (offset.x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                    onSeek(next.times(safeDuration).toLong())
+                    onSeekFinished(next.times(safeDuration).toLong())
+                }
+            }
+            .pointerInput(safeDuration) {
+                detectDragGestures(
+                    onDragStart = { onSeekStart() },
+                    onDragEnd = { onSeekFinished((fraction * safeDuration).toLong()) }
+                ) { change, _ ->
+                    val next = (change.position.x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                    onSeek(next.times(safeDuration).toLong())
+                    change.consume()
+                }
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+            val y = size.height / 2f
+            val stroke = 3.dp.toPx()
+            drawLine(Color(0xFF777777), Offset(0f, y), Offset(size.width, y), stroke, cap = StrokeCap.Round)
+            val activeX = size.width * fraction
+            if (activeX > 0f) drawLine(blue, Offset(0f, y), Offset(activeX, y), stroke, cap = StrokeCap.Round)
+            drawCircle(blue, radius = 3.dp.toPx(), center = Offset(activeX, y))
+        }
+    }
 }
 
 private fun formatPlayerTime(value: Long): String {
