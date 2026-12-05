@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import android.widget.Toast
+import android.content.Intent
+import android.net.Uri
 import java.io.File
 import com.bin624.reeds.ui.detail.MediaDetailTarget
 import com.bin624.reeds.ui.detail.clearMediaDetailCaches
@@ -265,14 +267,19 @@ fun ProfileDestinationScreen(
                     item {
                         SettingsGroup("通用") {
                             SettingInfo("清理缓存", "查看缓存占用，单项或全部清理") { cachePage = true }
-                            SettingInfo("隐私政策", "了解本地数据与隐私说明") { }
-                            SettingInfo("用户反馈", "反馈使用问题与建议") { }
+                            SettingInfo("用户反馈", "加入QQ群反馈问题与建议") {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://qun.qq.com/universal-share/share?ac=1&authKey=e1Kp4s%2FDWcRuH3PN%2FLDxeFeGGfjMdC2P8p3pkriYcSIT5VGzPRrixShgx%2FUB1Xy2&busi_data=eyJncm91cENvZGUiOiI5NzYxOTQwMjgiLCJ0b2tlbiI6Ik5EZWI5WlZEdXdPbWJHeTlSUFU0cFgyQnFWM3M5bE1mNjl4ejJVTlB4alh6ZVZkWTAvb1AzZFk2dEJrMUlqdVYiLCJ1aW4iOiIyMTIzMjg1MjkifQ%3D%3D&data=c-zZzxw60tRDKYIkL0e2OuBxfl1xJ2TgXBYTsdOZkjxXvDNk2bTM3AfsKaXG5IvWHjClVQkPZaxJZ50TxOdPHg&svctype=4&tempid=h5_group_info"))) }
+                                    .onFailure { Toast.makeText(context, "无法打开QQ群链接", Toast.LENGTH_SHORT).show() }
+                            }
                         }
                     }
                     item {
                         SettingsGroup("关于") {
                             SettingInfo("光幕版本", "1.0.0") { }
-                            SettingInfo("应用介绍", "发现值得看的每一部作品") { }
+                            SettingInfo("QQ群", "加入光幕用户交流群") {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://qun.qq.com/universal-share/share?ac=1&authKey=e1Kp4s%2FDWcRuH3PN%2FLDxeFeGGfjMdC2P8p3pkriYcSIT5VGzPRrixShgx%2FUB1Xy2&busi_data=eyJncm91cENvZGUiOiI5NzYxOTQwMjgiLCJ0b2tlbiI6Ik5EZWI5WlZEdXdPbWJHeTlSUFU0cFgyQnFWM3M5bE1mNjl4ejJVTlB4alh6ZVZkWTAvb1AzZFk2dEJrMUlqdVYiLCJ1aW4iOiIyMTIzMjg1MjkifQ%3D%3D&data=c-zZzxw60tRDKYIkL0e2OuBxfl1xJ2TgXBYTsdOZkjxXvDNk2bTM3AfsKaXG5IvWHjClVQkPZaxJZ50TxOdPHg&svctype=4&tempid=h5_group_info"))) }
+                                    .onFailure { Toast.makeText(context, "无法打开QQ群链接", Toast.LENGTH_SHORT).show() }
+                            }
                         }
                     }
                 }

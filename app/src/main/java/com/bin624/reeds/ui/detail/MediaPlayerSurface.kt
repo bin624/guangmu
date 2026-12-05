@@ -181,16 +181,27 @@ internal fun MediaPlayerSurface(
                 }
                 .pointerInput(landscape, locked) {
                     var gestureSide = 0
+                    var dragTotalY = 0f
+                    var volumeStartLevel = 0f
+                    var activeBluetoothOutput = false
                     detectDragGestures(
                         onDragStart = { offset ->
                             gestureSide = if (offset.x < size.width / 2f) -1 else 1
+                            dragTotalY = 0f
+                            activeBluetoothOutput = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { device ->
+                                device.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                                    device.type == android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                                    device.type == android.media.AudioDeviceInfo.TYPE_BLE_HEADSET
+                            }
+                            volumeStartLevel = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat()
                             gestureLevel = if (gestureSide < 0) brightnessLevel else volumeLevel
-                            gestureHud = if (gestureSide < 0) "brightness" else "volume"
+                            gestureHud = if (gestureSide < 0) "brightness" else if (activeBluetoothOutput) "bluetooth" else "volume"
                         },
                         onDragEnd = { gestureHud = null },
                         onDragCancel = { gestureHud = null }
                     ) { change, dragAmount ->
                         if (landscape && !locked) {
+                            dragTotalY += dragAmount.y
                             val delta = -dragAmount.y / size.height.coerceAtLeast(1).toFloat()
                             if (gestureSide < 0) {
                                 brightnessLevel = (brightnessLevel + delta).coerceIn(0.01f, 1f)
@@ -202,8 +213,7 @@ internal fun MediaPlayerSurface(
                                 gestureLevel = brightnessLevel
                             } else {
                                 val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                                val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                val next = (current - dragAmount.y / size.height * maxVolume * 2f)
+                                val next = (volumeStartLevel - dragTotalY / size.height * maxVolume * 2f)
                                     .roundToInt().coerceIn(0, maxVolume)
                                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
                                 volumeLevel = next.toFloat() / maxVolume
@@ -216,13 +226,14 @@ internal fun MediaPlayerSurface(
         )
         if (gestureHud != null && landscape) {
             Column(
-                Modifier.align(Alignment.CenterEnd).padding(end = 26.dp)
+                Modifier.align(if (gestureHud == "volume" || gestureHud == "bluetooth") Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 26.dp)
                     .clip(RoundedCornerShape(18.dp)).background(Color(0xAA111111))
                     .padding(horizontal = 12.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(if (gestureHud == "brightness") "亮度" else "音量", color = Color.White, fontSize = 12.sp)
+                Text(when (gestureHud) { "brightness" -> "亮度"; "bluetooth" -> "蓝牙音量"; else -> "媒体音量" }, color = Color.White, fontSize = 12.sp)
                 Canvas(Modifier.width(10.dp).height(132.dp)) {
                     val x = size.width / 2f
                     drawLine(Color(0x66FFFFFF), Offset(x, 0f), Offset(x, size.height), 4.dp.toPx(), cap = StrokeCap.Round)
@@ -332,6 +343,7 @@ internal fun MediaPlayerSurface(
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PlayerTextControl("选集") { showEpisodes = true }
                                 PlayerIconControl(Icons.Outlined.AspectRatio, "画面比例") {
                                     resizeMode = when (resizeMode) {
                                         AspectRatioFrameLayout.RESIZE_MODE_FIT -> {

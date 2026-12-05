@@ -662,7 +662,6 @@ fun MediaDetailScreen(
                 setWakeMode(C.WAKE_MODE_NETWORK)
             }
     }
-    BackHandler(enabled = playingUrl != null) { playingUrl = null }
     BackHandler(enabled = fullscreenPlayer) { fullscreenPlayer = false }
     DisposableEffect(detailPlayer) {
         val listener = object : Player.Listener {
