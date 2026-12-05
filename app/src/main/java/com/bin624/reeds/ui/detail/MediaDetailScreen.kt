@@ -1323,8 +1323,8 @@ private fun displayEpisodeLabel(name: String, index: Int, isVariety: Boolean): S
         return "第${number}期${suffix}"
     }
     val numericIssue = Regex("(?<!\\d)(\\d{1,4})\\s*期").find(normalized)?.groupValues?.getOrNull(1)
-    if (numericIssue != null) return "第\${numericIssue.toIntOrNull() ?: (index + 1)}期"
-    return "第\${index + 1}期"
+    if (numericIssue != null) return "第${numericIssue.toIntOrNull() ?: (index + 1)}期"
+    return "第${index + 1}期"
 }
 
 @Composable

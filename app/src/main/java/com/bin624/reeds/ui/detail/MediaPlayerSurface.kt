@@ -65,7 +65,6 @@ internal fun MediaPlayerSurface(
     var controlsVisible by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
-    var showSpeed by remember { mutableStateOf(false) }
     var speed by remember { mutableFloatStateOf(1f) }
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var position by remember { mutableLongStateOf(0L) }
@@ -184,13 +183,12 @@ internal fun MediaPlayerSurface(
                             )
                             Text(resolution, color = Color(0xFFDDDDDD), fontSize = 11.sp)
                         }
-                        PlayerTextControl("片头") {
-                            player.seekTo((player.currentPosition + 85_000L).coerceAtMost(player.duration.coerceAtLeast(0L)))
+                        PlayerTextControl("${speed}x") {
+                            val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+                            val next = (speeds.indexOf(speed).coerceAtLeast(0) + 1) % speeds.size
+                            speed = speeds[next]
+                            player.setPlaybackSpeed(speed)
                         }
-                        PlayerTextControl("片尾") {
-                            player.seekTo((player.duration - 90_000L).coerceAtLeast(0L))
-                        }
-                        PlayerTextControl("${speed}x") { showSpeed = true }
                         PlayerIconControl(Icons.Outlined.Lock, "锁定") {
                             locked = true
                             controlsVisible = false
@@ -295,47 +293,38 @@ internal fun MediaPlayerSurface(
     }
 
     if (showEpisodes) {
-        AlertDialog(
-            onDismissRequest = { showEpisodes = false },
-            title = { Text("选择剧集") },
-            text = {
-                LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    itemsIndexed(episodes) { index, item ->
-                        Text(
-                            item.first,
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                .background(if (index == currentEpisodeIndex) Color(0xFFE8EAF5) else Color.Transparent)
-                                .clickable { showEpisodes = false; onSelectEpisode(index) }
-                                .padding(12.dp),
-                            color = Color(0xFF252530), fontSize = 14.sp
-                        )
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showEpisodes = false }) { Text("关闭") } }
+        Box(
+            Modifier.fillMaxSize().background(Color(0x99000000))
+                .clickable { showEpisodes = false }
         )
-    }
-    if (showSpeed) {
-        AlertDialog(
-            onDismissRequest = { showSpeed = false },
-            title = { Text("播放速度") },
-            text = {
-                Column {
-                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
-                        Text(
-                            "${value}x",
-                            Modifier.fillMaxWidth().clickable {
-                                speed = value
-                                player.setPlaybackSpeed(value)
-                                showSpeed = false
-                            }.padding(10.dp),
-                            color = if (speed == value) Color(0xFF435C91) else Color.DarkGray
-                        )
-                    }
+        Column(
+            Modifier.align(Alignment.CenterEnd).width(300.dp).fillMaxHeight()
+                .background(Color(0xFF17191F))
+                .clickable { }
+                .padding(horizontal = 16.dp, vertical = 18.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("选择剧集", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text("关闭", Modifier.clickable { showEpisodes = false }.padding(6.dp), color = Color(0xFFB8C1D1), fontSize = 13.sp)
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                itemsIndexed(episodes) { index, item ->
+                    Text(
+                        item.first,
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                            .background(if (index == currentEpisodeIndex) Color(0xFF34445D) else Color(0xFF242832))
+                            .clickable { showEpisodes = false; onSelectEpisode(index) }
+                            .padding(horizontal = 13.dp, vertical = 12.dp),
+                        color = if (index == currentEpisodeIndex) Color.White else Color(0xFFD2D7E0),
+                        fontSize = 14.sp
+                    )
                 }
-            },
-            confirmButton = { TextButton(onClick = { showSpeed = false }) { Text("关闭") } }
-        )
+            }
+        }
     }
 }
 
