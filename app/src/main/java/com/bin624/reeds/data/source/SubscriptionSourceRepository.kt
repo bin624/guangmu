@@ -101,6 +101,7 @@ data class ResourceTestReport(
 )
 
 object SubscriptionSourceRepository {
+    @Volatile private var configuredSitesSnapshot: Pair<String, Pair<Long, List<SubscriptionSite>>>? = null
     private val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -395,7 +396,7 @@ object SubscriptionSourceRepository {
                             globalLimit.withPermit {
                                 withTimeoutOrNull(16_000L) {
                                     if (useSpider) TvBoxSpiderRuntime.search(appContext, site, title)
-                                    else searchSite(site, title, year)
+                                    else searchSite(site, title, year, maxResults = 1)
                                 }
                             }
                         }
@@ -626,8 +627,11 @@ object SubscriptionSourceRepository {
     }
 
     private suspend fun readConfiguredSites(raw: String): List<SubscriptionSite> = coroutineScope {
+        val now = System.currentTimeMillis()
+        configuredSitesSnapshot?.takeIf { it.first == raw && now - it.second.first < 180_000L }
+            ?.let { return@coroutineScope it.second.second }
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: JSONArray()
-        (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { item ->
+        val loaded = (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { item ->
             async {
                 if (!item.optBoolean("enabled", true)) return@async emptyList<SubscriptionSite>()
                 val address = item.optString("address").trim()
@@ -689,6 +693,8 @@ object SubscriptionSourceRepository {
                 }
             }
         }.awaitAll().flatten().distinctBy { it.name + "|" + it.api }
+        configuredSitesSnapshot = raw to (System.currentTimeMillis() to loaded)
+        loaded
     }
 
     /**
