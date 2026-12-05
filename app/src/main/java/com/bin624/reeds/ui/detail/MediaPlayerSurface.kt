@@ -414,40 +414,45 @@ internal fun MediaPlayerSurface(
     }
 
     if (showEpisodes && landscape) {
-        Box(Modifier.fillMaxSize()) {
-            Box(
-                Modifier.fillMaxSize().background(Color(0x99000000))
-                    .clickable { showEpisodes = false }
-            )
-            Column(
-                Modifier.align(Alignment.CenterEnd).width(300.dp).fillMaxHeight()
-                    .background(Color(0xFF17191F))
-                    .clickable { }
-                    .padding(horizontal = 16.dp, vertical = 18.dp)
-            ) {
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+        AlertDialog(
+            onDismissRequest = { showEpisodes = false },
+            title = {
                 Text("选择剧集", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text("关闭", Modifier.clickable { showEpisodes = false }.padding(6.dp), color = Color(0xFFB8C1D1), fontSize = 13.sp)
-            }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                itemsIndexed(episodes) { index, item ->
-                    Text(
-                        item.first,
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                            .background(if (index == currentEpisodeIndex) Color(0xFF34445D) else Color(0xFF242832))
-                            .clickable { showEpisodes = false; onSelectEpisode(index) }
-                            .padding(horizontal = 13.dp, vertical = 12.dp),
-                        color = if (index == currentEpisodeIndex) Color.White else Color(0xFFD2D7E0),
-                        fontSize = 14.sp
-                    )
+            },
+            text = {
+                if (episodes.isEmpty()) {
+                    Text("当前播放源没有提供可选剧集", color = Color(0xFFD2D7E0), fontSize = 14.sp)
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        itemsIndexed(episodes) { index, item ->
+                            Text(
+                                item.first,
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                    .background(if (index == currentEpisodeIndex) Color(0xFF34445D) else Color(0xFF242832))
+                                    .clickable {
+                                        showEpisodes = false
+                                        onSelectEpisode(index)
+                                    }
+                                    .padding(horizontal = 13.dp, vertical = 12.dp),
+                                color = if (index == currentEpisodeIndex) Color.White else Color(0xFFD2D7E0),
+                                fontSize = 14.sp
+                            )
+                        }
+                    }
                 }
-            }
-            }
-        }
+            },
+            confirmButton = {
+                TextButton(onClick = { showEpisodes = false }) {
+                    Text("关闭", color = Color.White)
+                }
+            },
+            backgroundColor = Color(0xFF17191F),
+            contentColor = Color.White,
+            shape = RoundedCornerShape(16.dp)
+        )
     }
 }
 
