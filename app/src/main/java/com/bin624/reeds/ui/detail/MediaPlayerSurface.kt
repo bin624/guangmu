@@ -39,6 +39,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.media.AudioManager
+import android.view.WindowManager
+import kotlin.math.roundToInt
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -72,7 +79,28 @@ internal fun MediaPlayerSurface(
     var resolution by remember { mutableStateOf("等待视频信息") }
     var dragging by remember { mutableStateOf(false) }
     var ratioHint by remember { mutableStateOf<String?>(null) }
+    var holdingFastForward by remember { mutableStateOf(false) }
+    var gestureHud by remember { mutableStateOf<String?>(null) }
+    var gestureLevel by remember { mutableFloatStateOf(0.5f) }
+    val context = LocalContext.current
+    val activity = remember(context) {
+        var current: Context? = context
+        while (current is ContextWrapper && current !is Activity) current = current.baseContext
+        current as? Activity
+    }
+    val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    var brightnessLevel by remember {
+        mutableFloatStateOf(
+            activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0f }
+                ?: android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
+        )
+    }
+    var volumeLevel by remember {
+        mutableFloatStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() /
+            audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
+    }
 
+    LaunchedEffect(landscape) { if (!landscape) showEpisodes = false }
     LaunchedEffect(player, controlsVisible, locked) {
         if (controlsVisible && !locked) {
             delay(4500)
@@ -107,8 +135,7 @@ internal fun MediaPlayerSurface(
         modifier = modifier
             .fillMaxWidth()
             .then(if (landscape) Modifier.fillMaxHeight() else Modifier.aspectRatio(16f / 9f))
-            .background(Color.Black)
-            .clickable { if (!locked) controlsVisible = !controlsVisible },
+            .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
         AndroidView(
@@ -127,7 +154,85 @@ internal fun MediaPlayerSurface(
                 it.player = player
                 it.resizeMode = resizeMode
             }
+
         )
+        Box(
+            Modifier.fillMaxSize()
+                .pointerInput(locked, player) {
+                    detectTapGestures(
+                        onTap = { if (!locked) controlsVisible = !controlsVisible },
+                        onLongPress = {
+                            if (!locked) {
+                                holdingFastForward = true
+                                player.setPlaybackSpeed(2f)
+                                controlsVisible = false
+                            }
+                        },
+                        onPress = {
+                            try { tryAwaitRelease() }
+                            finally {
+                                if (holdingFastForward) {
+                                    holdingFastForward = false
+                                    player.setPlaybackSpeed(speed)
+                                }
+                            }
+                        }
+                    )
+                }
+                .pointerInput(landscape, locked) {
+                    var gestureSide = 0
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            gestureSide = if (offset.x < size.width / 2f) -1 else 1
+                            gestureLevel = if (gestureSide < 0) brightnessLevel else volumeLevel
+                            gestureHud = if (gestureSide < 0) "brightness" else "volume"
+                        },
+                        onDragEnd = { gestureHud = null },
+                        onDragCancel = { gestureHud = null }
+                    ) { change, dragAmount ->
+                        if (landscape && !locked) {
+                            val delta = -dragAmount.y / size.height.coerceAtLeast(1).toFloat()
+                            if (gestureSide < 0) {
+                                brightnessLevel = (brightnessLevel + delta).coerceIn(0.01f, 1f)
+                                activity?.let { host ->
+                                    val attrs = host.window.attributes
+                                    attrs.screenBrightness = brightnessLevel
+                                    host.window.attributes = attrs
+                                }
+                                gestureLevel = brightnessLevel
+                            } else {
+                                val maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                                val current = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                val next = (current - dragAmount.y / size.height * maxVolume * 2f)
+                                    .roundToInt().coerceIn(0, maxVolume)
+                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                                volumeLevel = next.toFloat() / maxVolume
+                                gestureLevel = volumeLevel
+                            }
+                            change.consume()
+                        }
+                    }
+                }
+        )
+        if (gestureHud != null && landscape) {
+            Column(
+                Modifier.align(Alignment.CenterEnd).padding(end = 26.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(Color(0xAA111111))
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(if (gestureHud == "brightness") "亮度" else "音量", color = Color.White, fontSize = 12.sp)
+                Canvas(Modifier.width(10.dp).height(132.dp)) {
+                    val x = size.width / 2f
+                    drawLine(Color(0x66FFFFFF), Offset(x, 0f), Offset(x, size.height), 4.dp.toPx(), cap = StrokeCap.Round)
+                    val y = size.height * (1f - gestureLevel.coerceIn(0f, 1f))
+                    drawLine(Color.White, Offset(x, size.height), Offset(x, y), 4.dp.toPx(), cap = StrokeCap.Round)
+                    drawCircle(Color.White, 6.dp.toPx(), Offset(x, y))
+                }
+                Text("${(gestureLevel * 100).roundToInt()}%", color = Color.White, fontSize = 11.sp)
+            }
+        }
         if (buffering || resolving) {
             androidx.compose.material.CircularProgressIndicator(
                 modifier = Modifier.size(34.dp), color = Color.White, strokeWidth = 2.5.dp
@@ -243,7 +348,6 @@ internal fun MediaPlayerSurface(
                                         }
                                     }
                                 }
-                                PlayerTextControl("选集") { showEpisodes = true }
                                 PlayerIconControl(Icons.Outlined.FullscreenExit, "退出全屏") { onExitFullscreen() }
                             }
                         }
@@ -285,7 +389,6 @@ internal fun MediaPlayerSurface(
                             modifier = Modifier.weight(1f)
                         )
                         Text(formatPlayerTime(duration), color = Color.White, fontSize = 10.sp)
-                        PlayerTextControl("选集") { showEpisodes = true }
                         PlayerIconControl(Icons.Outlined.Fullscreen, "横屏") { onEnterFullscreen() }
                     }
                 }
@@ -293,7 +396,7 @@ internal fun MediaPlayerSurface(
         }
     }
 
-    if (showEpisodes) {
+    if (showEpisodes && landscape) {
         Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier.fillMaxSize().background(Color(0x99000000))

@@ -105,6 +105,11 @@ fun ReedsApp() {
             activity.window.statusBarColor =
                 if (detailStack.isNotEmpty() && !immersiveDetailPlayer) android.graphics.Color.BLACK
                 else android.graphics.Color.TRANSPARENT
+            if (detailStack.isNotEmpty() && !immersiveDetailPlayer) {
+                activity.window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
+                activity.window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                controller.isAppearanceLightStatusBars = false
+            }
             controller.isAppearanceLightNavigationBars = detailStack.isEmpty() && !liveFullscreen && !immersiveDetailPlayer
             controller.systemBarsBehavior =
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
