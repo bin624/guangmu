@@ -102,6 +102,7 @@ data class ResourceTestReport(
 
 object SubscriptionSourceRepository {
     @Volatile private var configuredSitesSnapshot: Pair<String, Pair<Long, List<SubscriptionSite>>>? = null
+    private val playbackLookupCache = ConcurrentHashMap<String, Pair<Long, SubscriptionPlaybackUpdate>>()
     private val client = OkHttpClient.Builder()
         .connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
@@ -348,6 +349,13 @@ object SubscriptionSourceRepository {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences("guangmu_resource_configs", Context.MODE_PRIVATE)
         val raw = prefs.getString("items", "[]").orEmpty()
+        val cacheKey = raw.hashCode().toString() + "|" + title.trim().lowercase() + "|" + preferredSiteName.trim().lowercase()
+        val cachedPlayback = playbackLookupCache[cacheKey]
+            ?.takeIf { System.currentTimeMillis() - it.first < 90_000L }?.second
+        if (cachedPlayback != null && cachedPlayback.lines.isNotEmpty()) {
+            // Show the last complete result immediately while a fresh lookup runs.
+            send(cachedPlayback.copy(completedSites = 0, isComplete = false))
+        }
         val config = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
         val resourceNames = (0 until config.length()).mapNotNull { config.optJSONObject(it) }
             .filter { it.optBoolean("enabled", true) }
@@ -423,6 +431,17 @@ object SubscriptionSourceRepository {
                         synchronized(diagnostics) { diagnostics.toList().take(12) }
                     ))
                 }
+            }
+        }
+        val finalLines = synchronized(allLines) { allLines.toList() }
+        if (finalLines.isNotEmpty()) {
+            playbackLookupCache[cacheKey] = System.currentTimeMillis() to SubscriptionPlaybackUpdate(
+                sites, finalLines, completed.get(), searchable.size, failed.get(), true,
+                synchronized(diagnostics) { diagnostics.toList().take(12) }
+            )
+            if (playbackLookupCache.size > 64) {
+                val cutoff = System.currentTimeMillis() - 90_000L
+                playbackLookupCache.entries.removeIf { it.value.first < cutoff }
             }
         }
     }
