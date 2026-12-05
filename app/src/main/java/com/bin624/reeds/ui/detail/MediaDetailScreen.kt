@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.runtime.*
 import androidx.activity.compose.BackHandler
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -514,8 +516,17 @@ fun MediaDetailScreen(
     }
     var fullscreenPlayer by remember(target) { mutableStateOf(false) }
     SideEffect {
-        hostActivity?.requestedOrientation = if (fullscreenPlayer)
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        hostActivity?.let { activity ->
+            activity.requestedOrientation = if (fullscreenPlayer)
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+            if (fullscreenPlayer) {
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.statusBars())
+                controller.hide(WindowInsetsCompat.Type.navigationBars())
+            }
+        }
     }
     var detail by remember(target) { mutableStateOf(MediaDetailRepository.cached(target)) }
     var loading by remember(target) { mutableStateOf(true) }
