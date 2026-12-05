@@ -735,10 +735,14 @@ fun MediaDetailScreen(
             availableLines.drop(currentLineIndex + 1) + availableLines.take(currentLineIndex)
         else availableLines
         val currentPosition = detailPlayer.currentPosition.coerceAtLeast(0L)
+        val isVarietyForFallback = detail?.genres.orEmpty().any {
+            it.contains("综艺") || it.contains("真人秀") || it.contains("脱口秀") || it.contains("游戏秀")
+        }
         val next = orderedCandidates.firstNotNullOfOrNull { line ->
-            val matchingIndex = findResumeEpisodeIndex(line.episodes, playingEpisodeName, "")
-            val matching = line.episodes.getOrNull(matchingIndex)?.takeIf { it.url !in failedPlaybackUrls }
-            val episode = matching ?: line.episodes.firstOrNull { it.url !in failedPlaybackUrls }
+            val sortedEpisodes = orderedEpisodesForPlayback(line.episodes, isVarietyForFallback)
+            val matchingIndex = findResumeEpisodeIndex(sortedEpisodes, playingEpisodeName, "")
+            val matching = sortedEpisodes.getOrNull(matchingIndex)?.takeIf { it.url !in failedPlaybackUrls }
+            val episode = matching ?: sortedEpisodes.firstOrNull { it.url !in failedPlaybackUrls }
             episode?.let { Triple(line, it, currentPosition) }
         }
         if (next != null) {
@@ -984,6 +988,8 @@ fun MediaDetailScreen(
             onEnterFullscreen = {},
             onSelectEpisode = { index ->
                 playerEpisodes.getOrNull(index)?.let { selected ->
+                    failedPlaybackUrls = emptySet()
+                    pendingResumePosition = 0L
                     playingHeaders = activePlaybackLine?.headers.orEmpty()
                     playingEpisodeName = selected.first
                     playingUrl = selected.second
