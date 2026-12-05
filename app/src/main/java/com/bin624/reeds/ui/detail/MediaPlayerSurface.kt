@@ -171,8 +171,6 @@ internal fun MediaPlayerSurface(
                             locked = true
                             controlsVisible = false
                         }
-                    } else {
-                        PlayerIconControl(Icons.Outlined.Fullscreen, "全屏") { onEnterFullscreen() }
                     }
                 }
 
