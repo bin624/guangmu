@@ -1,6 +1,9 @@
 package com.bin624.reeds.ui.detail
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -504,6 +507,16 @@ fun MediaDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val hostActivity = remember(context) {
+        generateSequence(context as Context?) { current ->
+            (current as? ContextWrapper)?.baseContext
+        }.filterIsInstance<Activity>().firstOrNull()
+    }
+    var fullscreenPlayer by remember(target) { mutableStateOf(false) }
+    SideEffect {
+        hostActivity?.requestedOrientation = if (fullscreenPlayer)
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
     var detail by remember(target) { mutableStateOf(MediaDetailRepository.cached(target)) }
     var loading by remember(target) { mutableStateOf(true) }
     var error by remember(target) { mutableStateOf<String?>(null) }
@@ -574,6 +587,7 @@ fun MediaDetailScreen(
             }
     }
     BackHandler(enabled = playingUrl != null) { playingUrl = null }
+    BackHandler(enabled = fullscreenPlayer) { fullscreenPlayer = false }
     DisposableEffect(detailPlayer) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -726,6 +740,11 @@ fun MediaDetailScreen(
         }
     }
 
+    val activePlaybackLine = sourceLookup?.lines?.firstOrNull { it.siteName == selectedPlaybackSource }
+        ?: sourceLookup?.lines?.firstOrNull()
+    val playerEpisodes = activePlaybackLine?.episodes.orEmpty().map { it.name to it.url }
+    val currentPlayerEpisodeIndex = playerEpisodes.indexOfFirst { it.second == playingUrl }
+
     if (showDownloadDialog) {
         AlertDialog(
             onDismissRequest = { showDownloadDialog = false },
@@ -809,6 +828,30 @@ fun MediaDetailScreen(
         )
     }
 
+    if (fullscreenPlayer) {
+        MediaPlayerSurface(
+            player = detailPlayer,
+            title = detail?.title ?: target.title,
+            episode = playingEpisodeName,
+            episodes = playerEpisodes,
+            currentEpisodeIndex = currentPlayerEpisodeIndex,
+            landscape = true,
+            buffering = playbackBuffering,
+            resolving = playbackResolving,
+            error = playbackError,
+            onRetry = { playbackError = null; playbackRetryKey++ },
+            onExitFullscreen = { fullscreenPlayer = false },
+            onEnterFullscreen = {},
+            onSelectEpisode = { index ->
+                playerEpisodes.getOrNull(index)?.let { selected ->
+                    playingHeaders = activePlaybackLine?.headers.orEmpty()
+                    playingEpisodeName = selected.first
+                    playingUrl = selected.second
+                }
+            },
+            modifier = modifier.fillMaxSize()
+        )
+    } else {
     LazyColumn(
         modifier = modifier.fillMaxSize().background(Color(0xFFF1EFF4)),
         contentPadding = PaddingValues(bottom = 36.dp),
@@ -819,60 +862,28 @@ fun MediaDetailScreen(
                 target = target, detail = detail, bookmarked = bookmarked, onBack = onBack,
                 playerContent = {
                     Column(Modifier.fillMaxWidth().background(Color.Black)) {
-                        Box {
-                            AndroidView(
-                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).heightIn(min = 190.dp, max = 260.dp),
-                                factory = { viewContext ->
-                                    PlayerView(viewContext).apply {
-                                        player = detailPlayer
-                                        useController = true
-                                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                        controllerAutoShow = playingUrl != null
-                                        controllerShowTimeoutMs = 4_000
-                                        setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                                        setKeepContentOnPlayerReset(true)
-                                        setShutterBackgroundColor(android.graphics.Color.BLACK)
-                                    }
-                                },
-                                update = {
-                                    it.player = detailPlayer
-                                    it.controllerAutoShow = playingUrl != null
+                        MediaPlayerSurface(
+                            player = detailPlayer,
+                            title = detail?.title ?: target.title,
+                            episode = playingEpisodeName.ifBlank { "正片" },
+                            episodes = playerEpisodes,
+                            currentEpisodeIndex = currentPlayerEpisodeIndex,
+                            landscape = false,
+                            buffering = playbackBuffering,
+                            resolving = playbackResolving,
+                            error = playbackError,
+                            onRetry = { playbackError = null; playbackRetryKey++ },
+                            onExitFullscreen = {},
+                            onEnterFullscreen = { fullscreenPlayer = true },
+                            onSelectEpisode = { index ->
+                                playerEpisodes.getOrNull(index)?.let { selected ->
+                                    playingHeaders = activePlaybackLine?.headers.orEmpty()
+                                    playingEpisodeName = selected.first
+                                    playingUrl = selected.second
                                 }
-                            )
-                            if (playbackBuffering || playbackResolving) {
-                                Box(Modifier.fillMaxSize().background(Color(0x33000000)), contentAlignment = Alignment.Center) {
-                                    androidx.compose.material.CircularProgressIndicator(
-                                        modifier = Modifier.size(34.dp), color = Color.White, strokeWidth = 2.5.dp
-                                    )
-                                }
-                            }
-                            if (playingUrl == null) {
-                                Box(
-                                    Modifier.fillMaxSize().background(Color(0xFF111318)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text("选择下方集数开始播放", color = Color(0xFFB9BEC8), fontSize = 13.sp)
-                                }
-                            }
-                        }
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                playbackError?.let { "播放失败：$it" }
-                                    ?: if (playbackResolving) "正在解析分享页播放地址…" else if (playingUrl == null) "光幕播放器" else "正在播放订阅源线路",
-                                color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f)
-                            )
-                            if (playbackError != null && playingUrl != null) {
-                                Text("重试", color = Color(0xFFB8D7FF), fontSize = 12.sp,
-                                    modifier = Modifier.clickable { playbackError = null; playbackRetryKey++ }.padding(7.dp))
-                            }
-                            if (playingUrl != null) {
-                                Text("停止", color = Color.White, fontSize = 12.sp,
-                                    modifier = Modifier.clickable { playingUrl = null }.padding(7.dp))
-                            }
-                        }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 },
                 onBookmark = {
@@ -1092,6 +1103,7 @@ fun MediaDetailScreen(
                 }
             }
         }
+    }
     }
 }
 
