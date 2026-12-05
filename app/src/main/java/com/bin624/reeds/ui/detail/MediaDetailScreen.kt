@@ -1094,7 +1094,7 @@ fun MediaDetailScreen(
         }
         item {
             Column(Modifier.padding(horizontal = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                if (detail != null) {
+                if (detail != null || sourceLoading || sourceLookup != null) {
                     if (sourceLoading || sourceLookup != null) {
                         DetailSectionTitle("播放源")
                         when {
