@@ -170,7 +170,11 @@ fun ReedsApp() {
                                 isActive = pagerState.currentPage == 1,
                                 onFullscreenChange = { liveFullscreen = it }
                             )
-                            else -> ProfileScreen(Modifier.fillMaxSize(), onOpenDestination = { profileDestination = it.name })
+                            else -> ProfileScreen(
+                                modifier = Modifier.fillMaxSize(),
+                                onOpenDestination = { profileDestination = it.name },
+                                onOpenMedia = { target -> detailStack = detailStack + target }
+                            )
                         }
                     }
 
@@ -232,7 +236,12 @@ fun ReedsApp() {
 
         if (profileDestination.isNotEmpty() && !liveFullscreen) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
-            ProfileDestinationScreen(destination = destination, onBack = { profileDestination = "" }, modifier = Modifier.fillMaxSize().zIndex(10f))
+            ProfileDestinationScreen(
+                destination = destination,
+                onBack = { profileDestination = "" },
+                modifier = Modifier.fillMaxSize().zIndex(10f),
+                onOpenMedia = { target -> detailStack = detailStack + target }
+            )
         }
 
 

@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import android.widget.Toast
 import java.io.File
+import com.bin624.reeds.ui.detail.MediaDetailTarget
 import com.bin624.reeds.ui.detail.clearMediaDetailCaches
 import com.bin624.reeds.ui.detail.clearMediaDetailHttpCache
 import com.bin624.reeds.ui.detail.clearMediaDetailImageCache
@@ -83,7 +84,8 @@ enum class ProfileDestination(val title: String) {
 @Composable
 fun ProfileScreen(
     modifier: Modifier = Modifier,
-    onOpenDestination: (ProfileDestination) -> Unit = {}
+    onOpenDestination: (ProfileDestination) -> Unit = {},
+    onOpenMedia: (MediaDetailTarget) -> Unit = {}
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().background(PageBg),
@@ -113,7 +115,8 @@ fun ProfileScreen(
 fun ProfileDestinationScreen(
     destination: ProfileDestination,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenMedia: (MediaDetailTarget) -> Unit = {}
 ) {
     var filter by rememberSaveable(destination.name) { mutableStateOf("全部") }
     var creatingPlaylist by rememberSaveable { mutableStateOf(false) }
@@ -158,7 +161,14 @@ fun ProfileDestinationScreen(
                 DownloadsDestinationScreen(Modifier.fillMaxSize())
             }
             ProfileDestination.HISTORY -> {
-                MediaLibraryCollection(prefix = "history_", emptyTitle = "还没有观影记录", emptySubtitle = "打开影片详情后，系统会自动记录到这里", filter = filter, onFilter = { filter = it })
+                MediaLibraryCollection(
+                    prefix = "history_",
+                    emptyTitle = "还没有观影记录",
+                    emptySubtitle = "打开影片详情后，系统会自动记录到这里",
+                    filter = filter,
+                    onFilter = { filter = it },
+                    onOpenMedia = onOpenMedia
+                )
             }
             ProfileDestination.PLAYLISTS -> {
                 if (selectedPlaylist.isNotEmpty()) {
@@ -335,7 +345,11 @@ private data class ProfileMediaItem(
     val updatedAt: Long,
     val episode: String = "",
     val playbackPosition: Long = 0L,
-    val playbackDuration: Long = 0L
+    val playbackDuration: Long = 0L,
+    val resourceName: String = "",
+    val sourceSiteName: String = "",
+    val sourceVodId: String = "",
+    val sourceMediaType: String = ""
 )
 
 @Composable
@@ -344,7 +358,8 @@ private fun MediaLibraryCollection(
     emptyTitle: String,
     emptySubtitle: String,
     filter: String,
-    onFilter: (String) -> Unit
+    onFilter: (String) -> Unit,
+    onOpenMedia: ((MediaDetailTarget) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val preferences = remember(context) {
@@ -370,7 +385,11 @@ private fun MediaLibraryCollection(
                         updatedAt = item.optLong("updatedAt"),
                         episode = item.optString("episode"),
                         playbackPosition = item.optLong("playbackPosition"),
-                        playbackDuration = item.optLong("playbackDuration")
+                        playbackDuration = item.optLong("playbackDuration"),
+                        resourceName = item.optString("resourceName"),
+                        sourceSiteName = item.optString("sourceSiteName"),
+                        sourceVodId = item.optString("sourceVodId"),
+                        sourceMediaType = item.optString("sourceMediaType")
                         )
                     }.getOrNull()?.takeIf { it.title.isNotBlank() }
                 }.sortedByDescending { it.updatedAt }
@@ -404,6 +423,20 @@ private fun MediaLibraryCollection(
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
                             .background(Color.White).border(1.dp, Color(0xFFE8EEF5), RoundedCornerShape(17.dp))
+                            .clickable(enabled = prefix == "history_" && onOpenMedia != null) {
+                                onOpenMedia?.invoke(
+                                    MediaDetailTarget(
+                                        mediaType = item.mediaType,
+                                        id = item.id,
+                                        title = item.title,
+                                        posterUrl = item.poster.ifBlank { null },
+                                        resourceName = item.resourceName,
+                                        sourceSiteName = item.sourceSiteName,
+                                        sourceVodId = item.sourceVodId,
+                                        sourceMediaType = item.sourceMediaType
+                                    )
+                                )
+                            }
                             .padding(13.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

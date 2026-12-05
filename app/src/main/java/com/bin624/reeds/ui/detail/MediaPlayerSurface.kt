@@ -14,6 +14,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.SkipPrevious
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +56,7 @@ internal fun MediaPlayerSurface(
     resolving: Boolean,
     error: String?,
     onRetry: () -> Unit,
+    onBack: () -> Unit,
     onExitFullscreen: () -> Unit,
     onEnterFullscreen: () -> Unit,
     onSelectEpisode: (Int) -> Unit,
@@ -71,6 +72,7 @@ internal fun MediaPlayerSurface(
     var duration by remember { mutableLongStateOf(0L) }
     var resolution by remember { mutableStateOf("等待视频信息") }
     var dragging by remember { mutableStateOf(false) }
+    var ratioHint by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(player, controlsVisible, locked) {
         if (controlsVisible && !locked) {
@@ -85,7 +87,13 @@ internal fun MediaPlayerSurface(
             val videoSize = player.videoSize
             resolution = if (videoSize.width > 0 && videoSize.height > 0)
                 "${videoSize.width} × ${videoSize.height}" else "视频信息加载中"
-            delay(500)
+            delay(350)
+        }
+    }
+    LaunchedEffect(ratioHint) {
+        if (ratioHint != null) {
+            delay(1300)
+            ratioHint = null
         }
     }
 
@@ -131,6 +139,16 @@ internal fun MediaPlayerSurface(
             }
         }
 
+        if (ratioHint != null) {
+            Text(
+                ratioHint.orEmpty(),
+                Modifier.align(Alignment.Center),
+                color = Color.White,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
         if (locked) {
             PlayerIconControl(
                 icon = Icons.Outlined.LockOpen,
@@ -147,19 +165,18 @@ internal fun MediaPlayerSurface(
                     androidx.compose.ui.graphics.Brush.verticalGradient(
                         listOf(Color(0x99000000), Color.Transparent, Color(0xAA000000))
                     )
-                ).padding(if (landscape) 22.dp else 12.dp),
+                ).padding(if (landscape) 22.dp else 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            "$title  $episode", color = Color.White,
-                            fontSize = if (landscape) 17.sp else 14.sp,
-                            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
-                        )
-                        Text(resolution, color = Color(0xFFDDDDDD), fontSize = 11.sp)
-                    }
-                    if (landscape) {
+                if (landscape) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "$title  $episode", color = Color.White, fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                            Text(resolution, color = Color(0xFFDDDDDD), fontSize = 11.sp)
+                        }
                         PlayerTextControl("片头") {
                             player.seekTo((player.currentPosition + 85_000L).coerceAtMost(player.duration.coerceAtLeast(0L)))
                         }
@@ -172,66 +189,98 @@ internal fun MediaPlayerSurface(
                             controlsVisible = false
                         }
                     }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(if (landscape) 12.dp else 5.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(formatPlayerTime(position), color = Color.White, fontSize = if (landscape) 16.sp else 12.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(formatPlayerTime(position), color = Color.White, fontSize = 15.sp)
+                            PlayerProgressBar(
+                                position = position,
+                                duration = duration,
+                                dragging = dragging,
+                                onSeekStart = { dragging = true },
+                                onSeek = { position = it },
+                                onSeekFinished = { player.seekTo(it); dragging = false },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(formatPlayerTime(duration), color = Color.White, fontSize = 15.sp)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PlayerIconControl(Icons.Outlined.SkipPrevious, "上一集", enabled = currentEpisodeIndex > 0) {
+                                    if (currentEpisodeIndex > 0) onSelectEpisode(currentEpisodeIndex - 1)
+                                }
+                                PlayerIconControl(
+                                    if (player.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                    if (player.isPlaying) "暂停" else "播放",
+                                    size = 48.dp
+                                ) { if (player.isPlaying) player.pause() else player.play() }
+                                PlayerIconControl(Icons.Outlined.SkipNext, "下一集", enabled = currentEpisodeIndex in 0 until episodes.lastIndex) {
+                                    if (currentEpisodeIndex in 0 until episodes.lastIndex) onSelectEpisode(currentEpisodeIndex + 1)
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PlayerIconControl(Icons.Outlined.AspectRatio, "画面比例") {
+                                    resizeMode = when (resizeMode) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FIT -> {
+                                            ratioHint = "拉伸"
+                                            AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                        }
+                                        AspectRatioFrameLayout.RESIZE_MODE_FILL -> {
+                                            ratioHint = "裁剪填充"
+                                            AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                        }
+                                        else -> {
+                                            ratioHint = "适应画面"
+                                            AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        }
+                                    }
+                                }
+                                PlayerTextControl("选集") { showEpisodes = true }
+                                PlayerIconControl(Icons.Outlined.FullscreenExit, "退出全屏") { onExitFullscreen() }
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        Modifier.fillMaxWidth().statusBarsPadding(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PlayerIconControl(Icons.Outlined.ArrowBack, "返回", size = 38.dp, onClick = onBack)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "$title  $episode", color = Color.White, fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                                Text(resolution, color = Color(0xFFDDDDDD), fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(formatPlayerTime(position), color = Color.White, fontSize = 10.sp)
                         PlayerProgressBar(
                             position = position,
                             duration = duration,
+                            dragging = dragging,
                             onSeekStart = { dragging = true },
                             onSeek = { position = it },
                             onSeekFinished = { player.seekTo(it); dragging = false },
                             modifier = Modifier.weight(1f)
                         )
-                        Text(formatPlayerTime(duration), color = Color.White, fontSize = if (landscape) 16.sp else 12.sp)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(if (landscape) 26.dp else 18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (landscape) {
-                                PlayerIconControl(Icons.Outlined.SkipPrevious, "上一集", enabled = currentEpisodeIndex > 0) {
-                                    if (currentEpisodeIndex > 0) onSelectEpisode(currentEpisodeIndex - 1)
-                                }
-                            }
-                            PlayerIconControl(
-                                if (player.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                                if (player.isPlaying) "暂停" else "播放",
-                                size = if (landscape) 48.dp else 42.dp
-                            ) {
-                                if (player.isPlaying) player.pause() else player.play()
-                            }
-                            if (landscape) {
-                                PlayerIconControl(Icons.Outlined.SkipNext, "下一集", enabled = currentEpisodeIndex in 0 until episodes.lastIndex) {
-                                    if (currentEpisodeIndex in 0 until episodes.lastIndex) onSelectEpisode(currentEpisodeIndex + 1)
-                                }
-                            }
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(if (landscape) 20.dp else 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (landscape) {
-                                PlayerIconControl(Icons.Outlined.AspectRatio, "画面比例") {
-                                    resizeMode = when (resizeMode) {
-                                        AspectRatioFrameLayout.RESIZE_MODE_FIT -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                                        AspectRatioFrameLayout.RESIZE_MODE_FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                    }
-                                }
-                                PlayerIconControl(Icons.Outlined.VideoLibrary, "选集") { showEpisodes = true }
-                                PlayerIconControl(Icons.Outlined.FullscreenExit, "退出全屏") { onExitFullscreen() }
-                            } else {
-                                PlayerIconControl(Icons.Outlined.Fullscreen, "全屏") { onEnterFullscreen() }
-                            }
-                        }
+                        Text(formatPlayerTime(duration), color = Color.White, fontSize = 10.sp)
+                        PlayerIconControl(
+                            if (player.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                            if (player.isPlaying) "暂停" else "播放",
+                            size = 36.dp
+                        ) { if (player.isPlaying) player.pause() else player.play() }
+                        PlayerIconControl(Icons.Outlined.Fullscreen, "横屏") { onEnterFullscreen() }
                     }
                 }
             }
@@ -306,7 +355,6 @@ private fun PlayerIconControl(
     }
 }
 
-
 @Composable
 private fun PlayerTextControl(label: String, onClick: () -> Unit) {
     Text(
@@ -320,6 +368,7 @@ private fun PlayerTextControl(label: String, onClick: () -> Unit) {
 private fun PlayerProgressBar(
     position: Long,
     duration: Long,
+    dragging: Boolean,
     onSeekStart: () -> Unit,
     onSeek: (Long) -> Unit,
     onSeekFinished: (Long) -> Unit,
@@ -334,14 +383,16 @@ private fun PlayerProgressBar(
             .pointerInput(safeDuration) {
                 detectTapGestures { offset ->
                     val next = (offset.x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-                    onSeek(next.times(safeDuration).toLong())
-                    onSeekFinished(next.times(safeDuration).toLong())
+                    val seekTo = next.times(safeDuration).toLong()
+                    onSeek(seekTo)
+                    onSeekFinished(seekTo)
                 }
             }
             .pointerInput(safeDuration) {
                 detectDragGestures(
                     onDragStart = { onSeekStart() },
-                    onDragEnd = { onSeekFinished(latestPosition.coerceIn(0L, safeDuration)) }
+                    onDragEnd = { onSeekFinished(latestPosition.coerceIn(0L, safeDuration)) },
+                    onDragCancel = { onSeekFinished(latestPosition.coerceIn(0L, safeDuration)) }
                 ) { change, _ ->
                     val next = (change.position.x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
                     onSeek(next.times(safeDuration).toLong())
@@ -356,7 +407,7 @@ private fun PlayerProgressBar(
             drawLine(Color(0xFF777777), Offset(0f, y), Offset(size.width, y), stroke, cap = StrokeCap.Round)
             val activeX = size.width * fraction
             if (activeX > 0f) drawLine(blue, Offset(0f, y), Offset(activeX, y), stroke, cap = StrokeCap.Round)
-            drawCircle(blue, radius = 3.dp.toPx(), center = Offset(activeX, y))
+            drawCircle(blue, radius = (if (dragging) 6.dp else 3.dp).toPx(), center = Offset(activeX, y))
         }
     }
 }

@@ -118,6 +118,57 @@ private data class MediaDetailData(
     val similar: List<SimilarMedia>
 )
 
+
+private fun findResumeEpisodeIndex(
+    episodes: List<com.bin624.reeds.data.source.SourceEpisode>,
+    savedEpisode: String,
+    savedUrl: String
+): Int {
+    if (episodes.isEmpty()) return -1
+    if (savedUrl.isNotBlank()) episodes.indexOfFirst { it.url == savedUrl }.takeIf { it >= 0 }?.let { return it }
+    val wanted = savedEpisode.trim().lowercase()
+    if (wanted.isBlank()) return 0
+    episodes.indexOfFirst { it.name.trim().lowercase() == wanted }.takeIf { it >= 0 }?.let { return it }
+    episodes.indexOfFirst {
+        val candidate = it.name.trim().lowercase()
+        candidate.contains(wanted) || wanted.contains(candidate)
+    }.takeIf { it >= 0 }?.let { return it }
+    val numberPattern = Regex("(?:第\\s*)?(\\d{1,4})\\s*(?:集|期|话|回)|(?:EP|E)\\s*0*(\\d{1,4})", RegexOption.IGNORE_CASE)
+    val wantedNumber = numberPattern.find(wanted)?.let { it.groupValues.drop(1).firstOrNull(String::isNotBlank) }
+    if (wantedNumber != null) {
+        episodes.indexOfFirst { episode ->
+            numberPattern.find(episode.name.lowercase())?.let { it.groupValues.drop(1).firstOrNull(String::isNotBlank) } == wantedNumber
+        }.takeIf { it >= 0 }?.let { return it }
+    }
+    return if (savedEpisode.isBlank() && savedUrl.isBlank()) 0 else -1
+}
+
+private fun orderedEpisodesForPlayback(
+    episodes: List<com.bin624.reeds.data.source.SourceEpisode>,
+    isVariety: Boolean
+): List<com.bin624.reeds.data.source.SourceEpisode> {
+    val deduplicated = episodes.distinctBy { episode ->
+        val urlKey = episode.url.trim().substringBefore("#").trimEnd('/').lowercase()
+        val key = if (isVariety) varietyEpisodeSortKey(episode.name) ?: episodeNumberSortKey(episode.name)
+            else episodeNumberSortKey(episode.name) ?: varietyEpisodeSortKey(episode.name)
+        when {
+            key != null -> "episode:$key"
+            urlKey.isNotBlank() -> "url:$urlKey"
+            else -> "name:${episode.name.trim().lowercase()}"
+        }
+    }
+    val indexed = deduplicated.mapIndexed { index, episode ->
+        val key = if (isVariety) varietyEpisodeSortKey(episode.name) ?: episodeNumberSortKey(episode.name)
+            else episodeNumberSortKey(episode.name) ?: varietyEpisodeSortKey(episode.name)
+        Triple(episode, key, index)
+    }
+    return if (indexed.count { it.second != null } >= 2) {
+        indexed.sortedWith(compareBy<Triple<com.bin624.reeds.data.source.SourceEpisode, Long?, Int>>(
+            { it.second ?: Long.MAX_VALUE }, { it.third }
+        )).map { it.first }
+    } else deduplicated
+}
+
 private suspend fun resolveSharePlaybackUrl(
     pageUrl: String,
     headers: Map<String, String>,
@@ -521,6 +572,8 @@ fun MediaDetailScreen(
             activity.requestedOrientation = if (fullscreenPlayer)
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+            controller.isAppearanceLightStatusBars = false
+            controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (fullscreenPlayer) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
             } else {
@@ -540,6 +593,11 @@ fun MediaDetailScreen(
     val libraryPrefs = remember(context) {
         context.getSharedPreferences("media_library", Context.MODE_PRIVATE)
     }
+    val savedPlayback = remember(target) {
+        runCatching { JSONObject(libraryPrefs.getString("history_${bookmarkKey}", "{}").orEmpty()) }.getOrNull()
+    }
+    var autoPlaybackStarted by remember(target) { mutableStateOf(false) }
+    var pendingResumePosition by remember(target) { mutableLongStateOf(0L) }
     var showOverviewDialog by remember(target) { mutableStateOf(false) }
     var showDownloadDialog by remember(target) { mutableStateOf(false) }
     var downloadOptions by remember(target) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
@@ -574,6 +632,8 @@ fun MediaDetailScreen(
     var playbackError by remember(target) { mutableStateOf<String?>(null) }
     var playbackBuffering by remember(target) { mutableStateOf(false) }
     var playbackRetryKey by remember(target) { mutableIntStateOf(0) }
+    var playbackFailoverKey by remember(target) { mutableIntStateOf(0) }
+    var failedPlaybackUrls by remember(target) { mutableStateOf<Set<String>>(emptySet()) }
     val playbackHttpFactory = remember(context, target) {
         DefaultHttpDataSource.Factory()
             .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
@@ -612,6 +672,7 @@ fun MediaDetailScreen(
                     .take(3)
                     .joinToString(" · ")
                 playbackError = error.errorCodeName + if (cause.isNotBlank()) "：" + cause else ""
+                playbackFailoverKey++
                 android.util.Log.e("MediaDetail", "Playback failed (" + error.errorCodeName + ")", error)
             }
         }
@@ -631,6 +692,7 @@ fun MediaDetailScreen(
         } else {
             playbackError = null
             playbackResolving = true
+            val resumePositionForThisLoad = pendingResumePosition
             try {
                 val path = Uri.parse(url).path.orEmpty().lowercase()
                 val isSharePage = path.contains("/share/") || path.endsWith(".html") || path.endsWith(".htm")
@@ -649,25 +711,47 @@ fun MediaDetailScreen(
                     .apply { if (mimeType != null) setMimeType(mimeType) }.build()
                 detailPlayer.setMediaItem(mediaItem)
                 detailPlayer.prepare()
-                val saved = runCatching {
-                    org.json.JSONObject(libraryPrefs.getString("history_${bookmarkKey}", "{}").orEmpty())
-                }.getOrNull()
-                val resumeUrl = saved?.optString("lastPlaybackUrl").orEmpty()
-                val resumePosition = saved?.optLong("playbackPosition", 0L) ?: 0L
-                if (resumeUrl == url && resumePosition > 5_000L) {
-                    detailPlayer.seekTo(resumePosition)
-                    Toast.makeText(context, "已从上次观看位置继续", Toast.LENGTH_SHORT).show()
-                }
+                if (resumePositionForThisLoad > 0L) detailPlayer.seekTo(resumePositionForThisLoad)
+                pendingResumePosition = 0L
                 detailPlayer.playWhenReady = true
             } catch (problem: Throwable) {
                 if (problem is CancellationException) throw problem
                 playbackError = problem.message ?: "分享页解析失败"
+                playbackFailoverKey++
                 android.util.Log.e("MediaDetail", "Share page resolution failed", problem)
             } finally {
                 playbackResolving = false
             }
         }
     }
+
+    LaunchedEffect(playbackFailoverKey, sourceLookup?.lines?.size) {
+        if (playbackFailoverKey == 0) return@LaunchedEffect
+        val failedUrl = playingUrl ?: return@LaunchedEffect
+        failedPlaybackUrls = failedPlaybackUrls + failedUrl
+        val availableLines = sourceLookup?.lines.orEmpty()
+        val currentLineIndex = availableLines.indexOfFirst { line -> line.episodes.any { it.url == failedUrl } }
+        val orderedCandidates = if (currentLineIndex >= 0)
+            availableLines.drop(currentLineIndex + 1) + availableLines.take(currentLineIndex)
+        else availableLines
+        val currentPosition = detailPlayer.currentPosition.coerceAtLeast(0L)
+        val next = orderedCandidates.firstNotNullOfOrNull { line ->
+            val matchingIndex = findResumeEpisodeIndex(line.episodes, playingEpisodeName, "")
+            val matching = line.episodes.getOrNull(matchingIndex)?.takeIf { it.url !in failedPlaybackUrls }
+            val episode = matching ?: line.episodes.firstOrNull { it.url !in failedPlaybackUrls }
+            episode?.let { Triple(line, it, currentPosition) }
+        }
+        if (next != null) {
+            selectedPlaybackSource = next.first.siteName
+            playingHeaders = next.first.headers
+            playingEpisodeName = next.second.name
+            pendingResumePosition = currentPosition
+            playbackError = null
+            playingUrl = next.second.url
+            Toast.makeText(context, "当前线路播放失败，正在切换线路", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     LaunchedEffect(detailPlayer, playingUrl, playingEpisodeName) {
         val activeUrl = playingUrl ?: return@LaunchedEffect
         while (playingUrl == activeUrl) {
@@ -687,6 +771,11 @@ fun MediaDetailScreen(
                 entry.put("genres", org.json.JSONArray(media?.genres.orEmpty()))
                 entry.put("lastPlaybackUrl", activeUrl)
                 entry.put("episode", playingEpisodeName)
+                entry.put("playbackSource", selectedPlaybackSource)
+                entry.put("resourceName", target.resourceName)
+                entry.put("sourceSiteName", target.sourceSiteName)
+                entry.put("sourceVodId", target.sourceVodId)
+                entry.put("sourceMediaType", target.sourceMediaType)
                 entry.put("playbackPosition", position)
                 entry.put("playbackDuration", duration)
                 entry.put("updatedAt", System.currentTimeMillis())
@@ -741,6 +830,38 @@ fun MediaDetailScreen(
                     selectedPlaybackSource = preferredLine?.siteName
                         ?: orderedLines.firstOrNull()?.siteName.orEmpty()
                 }
+                if (!autoPlaybackStarted) {
+                    val playableLines = orderedLines.filter { it.episodes.isNotEmpty() }
+                    if (playableLines.isNotEmpty()) {
+                        val savedSource = savedPlayback?.optString("playbackSource").orEmpty()
+                        val chosenLine = playableLines.firstOrNull { it.siteName == savedSource }
+                            ?: preferredLine?.takeIf { it.episodes.isNotEmpty() }
+                            ?: playableLines.first()
+                        val savedEpisode = savedPlayback?.optString("episode").orEmpty()
+                        val savedUrl = savedPlayback?.optString("lastPlaybackUrl").orEmpty()
+                        val isVariety = detail?.genres.orEmpty().any {
+                            it.contains("综艺") || it.contains("真人秀") || it.contains("脱口秀") || it.contains("游戏秀")
+                        }
+                        val sortedEpisodes = orderedEpisodesForPlayback(chosenLine.episodes, isVariety)
+                        val matchedIndex = findResumeEpisodeIndex(sortedEpisodes, savedEpisode, savedUrl)
+                        val hasResume = (savedEpisode.isNotBlank() || savedUrl.isNotBlank()) && matchedIndex >= 0
+                        val episodeIndex = if (hasResume) matchedIndex else 0
+                        val chosenEpisode = sortedEpisodes[episodeIndex.coerceIn(sortedEpisodes.indices)]
+                        autoPlaybackStarted = true
+                        playbackSourceManuallySelected = true
+                        selectedPlaybackSource = chosenLine.siteName
+                        playingHeaders = chosenLine.headers
+                        playingEpisodeName = chosenEpisode.name
+                        pendingResumePosition = if (hasResume) (savedPlayback?.optLong("playbackPosition", 0L) ?: 0L) else 0L
+                        failedPlaybackUrls = emptySet()
+                        playingUrl = chosenEpisode.url
+                        Toast.makeText(
+                            context,
+                            if (hasResume) "继续上次观看：${chosenEpisode.name}" else "正在播放第一集",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
                 if (update.isComplete) sourceLoading = false
             }
         } catch (problem: Throwable) {
@@ -756,7 +877,11 @@ fun MediaDetailScreen(
 
     val activePlaybackLine = sourceLookup?.lines?.firstOrNull { it.siteName == selectedPlaybackSource }
         ?: sourceLookup?.lines?.firstOrNull()
-    val playerEpisodes = activePlaybackLine?.episodes.orEmpty().map { it.name to it.url }
+    val activeMediaIsVariety = detail?.genres.orEmpty().any {
+        it.contains("综艺") || it.contains("真人秀") || it.contains("脱口秀") || it.contains("游戏秀")
+    }
+    val playerEpisodes = orderedEpisodesForPlayback(activePlaybackLine?.episodes.orEmpty(), activeMediaIsVariety)
+        .map { it.name to it.url }
     val currentPlayerEpisodeIndex = playerEpisodes.indexOfFirst { it.second == playingUrl }
 
     if (showDownloadDialog) {
@@ -854,6 +979,7 @@ fun MediaDetailScreen(
             resolving = playbackResolving,
             error = playbackError,
             onRetry = { playbackError = null; playbackRetryKey++ },
+                            onBack = onBack,
             onExitFullscreen = { fullscreenPlayer = false },
             onEnterFullscreen = {},
             onSelectEpisode = { index ->
@@ -888,10 +1014,13 @@ fun MediaDetailScreen(
                             resolving = playbackResolving,
                             error = playbackError,
                             onRetry = { playbackError = null; playbackRetryKey++ },
+                            onBack = onBack,
                             onExitFullscreen = {},
                             onEnterFullscreen = { fullscreenPlayer = true },
                             onSelectEpisode = { index ->
                                 playerEpisodes.getOrNull(index)?.let { selected ->
+                                    failedPlaybackUrls = emptySet()
+                                    pendingResumePosition = 0L
                                     playingHeaders = activePlaybackLine?.headers.orEmpty()
                                     playingEpisodeName = selected.first
                                     playingUrl = selected.second
@@ -1066,8 +1195,10 @@ fun MediaDetailScreen(
                                                     Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
                                                         .background(Color.White)
                                                         .clickable {
+                                                            failedPlaybackUrls = emptySet()
+                                                            pendingResumePosition = 0L
                                                             playingHeaders = activeSource.headers
-                                                            playingEpisodeName = displayName
+                                                            playingEpisodeName = episode.name
                                                             playingUrl = episode.url
                                                         }.padding(horizontal = 7.dp),
                                                     contentAlignment = Alignment.Center
