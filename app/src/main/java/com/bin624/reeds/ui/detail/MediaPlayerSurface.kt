@@ -294,16 +294,17 @@ internal fun MediaPlayerSurface(
     }
 
     if (showEpisodes) {
-        Box(
-            Modifier.fillMaxSize().background(Color(0x99000000))
-                .clickable { showEpisodes = false }
-        )
-        Column(
-            Modifier.align(Alignment.CenterEnd).width(300.dp).fillMaxHeight()
-                .background(Color(0xFF17191F))
-                .clickable { }
-                .padding(horizontal = 16.dp, vertical = 18.dp)
-        ) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.fillMaxSize().background(Color(0x99000000))
+                    .clickable { showEpisodes = false }
+            )
+            Column(
+                Modifier.align(Alignment.CenterEnd).width(300.dp).fillMaxHeight()
+                    .background(Color(0xFF17191F))
+                    .clickable { }
+                    .padding(horizontal = 16.dp, vertical = 18.dp)
+            ) {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -324,6 +325,7 @@ internal fun MediaPlayerSurface(
                         fontSize = 14.sp
                     )
                 }
+            }
             }
         }
     }
