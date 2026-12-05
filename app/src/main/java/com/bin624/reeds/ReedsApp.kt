@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.res.Configuration
 import android.content.Context
 import android.content.ContextWrapper
-import android.view.WindowManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
