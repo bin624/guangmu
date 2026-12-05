@@ -572,7 +572,7 @@ fun MediaDetailScreen(
             activity.requestedOrientation = if (fullscreenPlayer)
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightStatusBars = !fullscreenPlayer
             controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (fullscreenPlayer) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())

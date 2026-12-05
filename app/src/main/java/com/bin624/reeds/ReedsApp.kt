@@ -101,7 +101,8 @@ fun ReedsApp() {
     SideEffect {
         view.context.findActivity()?.let { activity ->
             val controller = WindowCompat.getInsetsController(activity.window, view)
-            controller.isAppearanceLightStatusBars = detailStack.isEmpty() && !liveFullscreen && !immersiveDetailPlayer
+            controller.isAppearanceLightStatusBars =
+                (detailStack.isEmpty() && !liveFullscreen) || (detailStack.isNotEmpty() && !immersiveDetailPlayer)
             controller.isAppearanceLightNavigationBars = detailStack.isEmpty() && !liveFullscreen && !immersiveDetailPlayer
             controller.systemBarsBehavior =
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
