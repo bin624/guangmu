@@ -139,20 +139,6 @@ internal fun MediaPlayerSurface(
         }
     }
     LaunchedEffect(ratioHint) {
-        if (holdingFastForward) {
-            Text(
-                "2倍速快进",
-                Modifier.align(Alignment.TopCenter)
-                    .padding(top = if (landscape) 58.dp else 42.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xCC111111))
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
         if (ratioHint != null) {
             delay(1300)
             ratioHint = null
@@ -287,6 +273,20 @@ internal fun MediaPlayerSurface(
                     color = Color.White, fontSize = 12.sp
                 )
             }
+        }
+
+        if (holdingFastForward) {
+            Text(
+                "2倍速快进",
+                Modifier.align(Alignment.TopCenter)
+                    .padding(top = if (landscape) 58.dp else 42.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xCC111111))
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
         }
 
         if (ratioHint != null) {
