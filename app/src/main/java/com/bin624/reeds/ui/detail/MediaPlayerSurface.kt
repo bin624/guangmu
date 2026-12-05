@@ -79,6 +79,7 @@ internal fun MediaPlayerSurface(
     var controlsVisible by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
+    var episodeDialogMounted by remember { mutableStateOf(false) }
     var speed by remember { mutableFloatStateOf(1f) }
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var position by remember { mutableLongStateOf(0L) }
@@ -131,7 +132,27 @@ internal fun MediaPlayerSurface(
             delay(350)
         }
     }
+    LaunchedEffect(showEpisodes, episodeDialogMounted) {
+        if (!showEpisodes && episodeDialogMounted) {
+            delay(320)
+            episodeDialogMounted = false
+        }
+    }
     LaunchedEffect(ratioHint) {
+        if (holdingFastForward) {
+            Text(
+                "2倍速快进",
+                Modifier.align(Alignment.TopCenter)
+                    .padding(top = if (landscape) 58.dp else 42.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xCC111111))
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
         if (ratioHint != null) {
             delay(1300)
             ratioHint = null
@@ -354,7 +375,10 @@ internal fun MediaPlayerSurface(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                                 PlayerTextControl("选集") {
-                                    if (episodes.isNotEmpty()) showEpisodes = true
+                                    if (episodes.isNotEmpty()) {
+                                        episodeDialogMounted = true
+                                        showEpisodes = true
+                                    }
                                 }
                                 PlayerIconControl(Icons.Outlined.AspectRatio, "画面比例") {
                                     resizeMode = when (resizeMode) {
@@ -420,7 +444,7 @@ internal fun MediaPlayerSurface(
         }
     }
 
-    if (showEpisodes && landscape) {
+    if (episodeDialogMounted && landscape) {
         Dialog(
             onDismissRequest = { showEpisodes = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -432,8 +456,14 @@ internal fun MediaPlayerSurface(
             ) {
                 AnimatedVisibility(
                     visible = showEpisodes,
-                    enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
-                    exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
+                    enter = slideInHorizontally(
+                        initialOffsetX = { it },
+                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 280)
+                    ) + fadeIn(animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)),
+                    exit = slideOutHorizontally(
+                        targetOffsetX = { it },
+                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 280)
+                    ) + fadeOut(animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)),
                     modifier = Modifier.align(Alignment.CenterEnd)
                 ) {
                     Column(
