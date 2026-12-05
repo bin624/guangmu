@@ -33,6 +33,9 @@ import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.runtime.*
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.Alignment
@@ -662,7 +665,14 @@ fun MediaDetailScreen(
                 setWakeMode(C.WAKE_MODE_NETWORK)
             }
     }
-    BackHandler(enabled = playingUrl != null) { detailPlayer.pause() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, detailPlayer) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) detailPlayer.pause()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     BackHandler(enabled = fullscreenPlayer) { fullscreenPlayer = false }
     DisposableEffect(detailPlayer) {
         val listener = object : Player.Listener {
@@ -995,7 +1005,7 @@ fun MediaDetailScreen(
             resolving = playbackResolving,
             error = playbackError,
             onRetry = { playbackError = null; playbackRetryKey++ },
-                            onBack = onBack,
+            onBack = { fullscreenPlayer = false },
             onExitFullscreen = { fullscreenPlayer = false },
             onEnterFullscreen = {},
             onSelectEpisode = { index ->
@@ -1082,7 +1092,7 @@ fun MediaDetailScreen(
                         Toast.makeText(context, "当前没有可下载的选集，请等待播放源加载完成", Toast.LENGTH_SHORT).show()
                     } else {
                         downloadOptions = activeLine.episodes.mapIndexed { index, episode ->
-                            displayEpisodeLabel(episode.name, index, false) to episode.url
+                            episode.name to episode.url
                         }
                         downloadHeaders = activeLine.headers
                         selectedDownloadUrls = emptySet()
@@ -1202,7 +1212,7 @@ fun MediaDetailScreen(
                                         }
                                     }
                                     visibleEpisodes.mapIndexed { index, episode ->
-                                        episode to displayEpisodeLabel(episode.name, index, isVariety)
+                                        episode to episode.name
                                     }.chunked(4).forEach { rowEpisodes ->
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                                             rowEpisodes.forEach { (episode, displayName) ->

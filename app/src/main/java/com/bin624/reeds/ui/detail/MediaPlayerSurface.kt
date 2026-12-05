@@ -292,6 +292,9 @@ internal fun MediaPlayerSurface(
             ) {
                 if (landscape) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        PlayerIconControl(Icons.Outlined.ArrowBack, "返回详情", size = 40.dp) {
+                            onExitFullscreen()
+                        }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
                                 "$title  $episode", color = Color.White, fontSize = 17.sp,
@@ -343,7 +346,9 @@ internal fun MediaPlayerSurface(
                                 }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                                PlayerTextControl("选集") { showEpisodes = true }
+                                PlayerTextControl("选集") {
+                                    if (episodes.isNotEmpty()) showEpisodes = true
+                                }
                                 PlayerIconControl(Icons.Outlined.AspectRatio, "画面比例") {
                                     resizeMode = when (resizeMode) {
                                         AspectRatioFrameLayout.RESIZE_MODE_FIT -> {
