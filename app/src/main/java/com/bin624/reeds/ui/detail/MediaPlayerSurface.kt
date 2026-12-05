@@ -285,6 +285,7 @@ internal fun MediaPlayerSurface(
                             modifier = Modifier.weight(1f)
                         )
                         Text(formatPlayerTime(duration), color = Color.White, fontSize = 10.sp)
+                        PlayerTextControl("选集") { showEpisodes = true }
                         PlayerIconControl(Icons.Outlined.Fullscreen, "横屏") { onEnterFullscreen() }
                     }
                 }
