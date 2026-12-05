@@ -319,6 +319,7 @@ private fun PlayerProgressBar(
 ) {
     val safeDuration = duration.coerceAtLeast(1L)
     val fraction = (position.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
+    val latestPosition by rememberUpdatedState(position)
     val blue = Color(0xFF2196F3)
     BoxWithConstraints(
         modifier = modifier.height(26.dp)
@@ -332,7 +333,7 @@ private fun PlayerProgressBar(
             .pointerInput(safeDuration) {
                 detectDragGestures(
                     onDragStart = { onSeekStart() },
-                    onDragEnd = { onSeekFinished((fraction * safeDuration).toLong()) }
+                    onDragEnd = { onSeekFinished(latestPosition.coerceIn(0L, safeDuration)) }
                 ) { change, _ ->
                     val next = (change.position.x / size.width.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
                     onSeek(next.times(safeDuration).toLong())
