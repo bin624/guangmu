@@ -1,0 +1,1320 @@
+package com.bin624.reeds.ui.detail
+
+import android.content.Context
+import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.Text
+import androidx.compose.material.AlertDialog
+import androidx.compose.material.TextButton
+import androidx.compose.material.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.runtime.*
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bin624.reeds.data.source.SubscriptionLookupResult
+import com.bin624.reeds.data.source.SubscriptionSourceRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import android.widget.Toast
+import com.bin624.reeds.ui.profile.startMediaDownload
+import com.bin624.reeds.ui.profile.OfflineMediaStore
+import okhttp3.Cache
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+
+data class MediaDetailTarget(
+    val mediaType: String,
+    val id: String,
+    val title: String = "",
+    val posterUrl: String? = null,
+    val resourceName: String = "",
+    val sourceSiteName: String = "",
+    val sourceVodId: String = "",
+    val sourceMediaType: String = ""
+)
+
+private data class DetailCast(val name: String, val role: String, val profileUrl: String?)
+private data class SimilarMedia(
+    val id: String,
+    val mediaType: String,
+    val title: String,
+    val posterUrl: String?,
+    val year: String
+)
+private data class MediaDetailData(
+    val title: String,
+    val overview: String,
+    val posterUrl: String?,
+    val backdropUrl: String?,
+    val year: String,
+    val genres: List<String>,
+    val rating: String,
+    val runtime: String,
+    val cast: List<DetailCast>,
+    val gallery: List<String>,
+    val similar: List<SimilarMedia>
+)
+
+private suspend fun resolveSharePlaybackUrl(
+    pageUrl: String,
+    headers: Map<String, String>,
+    depth: Int = 0
+): String = withContext(Dispatchers.IO) {
+    val parsed = pageUrl.toHttpUrlOrNull() ?: throw IOException("播放地址格式无效")
+    val requestHeaders = headers.toMutableMap().apply {
+        putIfAbsent("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+        putIfAbsent("Referer", parsed.scheme + "://" + parsed.host + "/")
+        putIfAbsent("Accept", "text/html,application/xhtml+xml,application/json,*/*")
+    }
+    val http = OkHttpClient.Builder().followRedirects(true).followSslRedirects(true)
+        .connectTimeout(12, TimeUnit.SECONDS).readTimeout(18, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS).build()
+    val request = Request.Builder().url(parsed).apply { requestHeaders.forEach { (key, value) -> header(key, value) } }.get().build()
+    http.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) throw IOException("分享页请求失败：HTTP ${response.code}")
+        val body = response.body?.string().orEmpty()
+        if (body.isBlank()) throw IOException("分享页内容为空")
+        val html = body.replace("&amp;", "&").replace("\\/", "/").replace("\\u0026", "&")
+            .replace("&#x3D;", "=").replace("&quot;", "\"")
+        val patterns = listOf(
+            Regex("""(?is)<video[^>]+src\s*=\s*["']([^"']+)["']"""),
+            Regex("""(?is)<source[^>]+src\s*=\s*["']([^"']+)["']"""),
+            Regex("""(?is)<meta[^>]+(?:property|name)=["']og:video(?::url)?["'][^>]+content=["']([^"']+)["']"""),
+            Regex("""(?is)["'](?:url|file|src|playUrl|play_url)["']\s*:\s*["']([^"']+)["']"""),
+            Regex("""(?is)(?:url|file|src)\s*[:=]\s*["']([^"']+)["']""")
+        )
+        val candidates = patterns.flatMap { regex -> regex.findAll(html).map { it.groupValues[1] }.toList() }
+            .map { it.trim().replace("\\/", "/").replace("&amp;", "&") }
+            .mapNotNull { raw ->
+                val candidate = when {
+                    raw.startsWith("//") -> parsed.scheme + ":" + raw
+                    raw.startsWith("/") -> parsed.scheme + "://" + parsed.host + raw
+                    else -> raw
+                }
+                candidate.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+            }
+        val direct = candidates.firstOrNull { candidate ->
+            val lower = candidate.lowercase()
+            listOf(".m3u8", ".mp4", ".m4v", ".flv", ".mpd", ".ts", ".webm").any { lower.contains(it) }
+        }
+        if (direct != null) return@withContext direct
+        val iframe = Regex("""(?is)<iframe[^>]+src\s*=\s*["']([^"']+)["']""").find(html)?.groupValues?.getOrNull(1)
+        if (iframe != null && depth < 2) {
+            val nested = when {
+                iframe.startsWith("//") -> parsed.scheme + ":" + iframe
+                iframe.startsWith("/") -> parsed.scheme + "://" + parsed.host + iframe
+                else -> java.net.URI(parsed.toString()).resolve(iframe).toString()
+            }
+            if (!nested.isNullOrBlank()) return@withContext resolveSharePlaybackUrl(nested, requestHeaders, depth + 1)
+        }
+        throw IOException("已打开分享页，但未提取到实际视频地址（可能需要专用解析接口或页面脚本解密）")
+    }
+}
+
+private fun imageUrl(size: String, path: String?): String? =
+    path?.takeIf { it.startsWith("/") }?.let { "https://api.ayougm.cn/image/t/p/$size$it" }
+
+private fun parseMediaDetail(target: MediaDetailTarget, json: JSONObject): MediaDetailData {
+    val isMovie = target.mediaType == "movie"
+    val title = json.optString("title").ifBlank { json.optString("name") }.ifBlank { target.title }
+    val date = json.optString("release_date").ifBlank { json.optString("first_air_date") }
+    val genres = json.optJSONArray("genres")?.let { array ->
+        buildList {
+            for (index in 0 until array.length()) {
+                array.optJSONObject(index)?.optString("name")?.takeIf { it.isNotBlank() }?.let(::add)
+            }
+        }
+    }.orEmpty()
+    val cast = json.optJSONObject("credits")?.optJSONArray("cast")?.let { array ->
+        buildList {
+            for (index in 0 until minOf(14, array.length())) {
+                val person = array.optJSONObject(index) ?: continue
+                val name = person.optString("name")
+                if (name.isBlank()) continue
+                val role = person.optString("character").ifBlank { person.optString("known_for_department") }
+                add(DetailCast(name, role, imageUrl("w185", person.optString("profile_path"))))
+            }
+        }
+    }.orEmpty()
+    val images = json.optJSONObject("images")
+    val gallery = buildList {
+        val backdrops = images?.optJSONArray("backdrops")
+        if (backdrops != null) {
+            for (index in 0 until minOf(8, backdrops.length())) {
+                imageUrl("w780", backdrops.optJSONObject(index)?.optString("file_path"))?.let(::add)
+            }
+        }
+        val posters = images?.optJSONArray("posters")
+        if (posters != null) {
+            for (index in 0 until minOf(6, posters.length())) {
+                imageUrl("w342", posters.optJSONObject(index)?.optString("file_path"))?.let(::add)
+            }
+        }
+    }.distinct()
+    val similar = json.optJSONObject("similar")?.optJSONArray("results")?.let { array ->
+        buildList {
+            for (index in 0 until minOf(12, array.length())) {
+                val item = array.optJSONObject(index) ?: continue
+                val id = item.optString("id")
+                val name = item.optString("title").ifBlank { item.optString("name") }
+                if (id.isBlank() || name.isBlank()) continue
+                val itemDate = item.optString("release_date").ifBlank { item.optString("first_air_date") }
+                add(
+                    SimilarMedia(
+                        id, target.mediaType, name,
+                        imageUrl("w342", item.optString("poster_path")), itemDate.take(4)
+                    )
+                )
+            }
+        }
+    }.orEmpty()
+    val runtime = if (isMovie) {
+        json.optInt("runtime", 0).takeIf { it > 0 }?.let { "$it 分钟" }.orEmpty()
+    } else {
+        json.optJSONArray("episode_run_time")?.optInt(0, 0)?.takeIf { it > 0 }?.let { "单集 $it 分钟" }.orEmpty()
+    }
+    return MediaDetailData(
+        title = title,
+        overview = json.optString("overview"),
+        posterUrl = imageUrl("w342", json.optString("poster_path")) ?: target.posterUrl,
+        backdropUrl = imageUrl("w780", json.optString("backdrop_path")) ?: target.posterUrl,
+        year = date.take(4),
+        genres = genres,
+        rating = json.optDouble("vote_average", 0.0).takeIf { it > 0.0 }
+            ?.let { String.format(java.util.Locale.US, "%.1f", it) }.orEmpty(),
+        runtime = runtime,
+        cast = cast,
+        gallery = gallery,
+        similar = similar
+    )
+}
+
+
+private fun parseDoubanDetail(target: MediaDetailTarget, html: String): MediaDetailData {
+    fun meta(key: String): String {
+        val tag = Regex("(?is)<meta[^>]+(?:property|name)=[\\\"']" + Regex.escape(key) + "[\\\"'][^>]*>").find(html)?.value.orEmpty()
+        return Regex("(?is)content=[\\\"'](.*?)[\\\"']").find(tag)?.groupValues?.getOrNull(1).orEmpty()
+            .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
+    }
+    val jsonLdText = Regex("(?is)<script[^>]+type=[\\\"']application/ld\\+json[\\\"'][^>]*>(.*?)</script>").find(html)?.groupValues?.getOrNull(1).orEmpty()
+    val jsonLd = runCatching { JSONObject(jsonLdText) }.getOrNull()
+    val title = meta("og:title").ifBlank { jsonLd?.optString("name").orEmpty() }
+        .ifBlank { Regex("(?is)<title>(.*?)</title>").find(html)?.groupValues?.getOrNull(1).orEmpty() }
+        .replace(Regex("\\s*[-|_]\\s*豆瓣.*$"), "").ifBlank { target.title }
+    val overview = meta("og:description").ifBlank { meta("description") }
+        .ifBlank { jsonLd?.optString("description").orEmpty() }
+    val poster = meta("og:image").takeIf { it.startsWith("http") } ?: target.posterUrl
+    val year = Regex("(?:19|20)\\d{2}").find(html)?.value.orEmpty()
+    val rating = jsonLd?.optJSONObject("aggregateRating")?.optDouble("ratingValue", 0.0)
+        ?.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%.1f", it) }
+        ?: Regex("(?is)(?:rating_num|ratingValue)[^0-9]{0,20}([0-9]\\.[0-9])").find(html)?.groupValues?.getOrNull(1).orEmpty()
+    val genres = Regex("(?is)<meta[^>]+name=[\\\"']keywords[\\\"'][^>]+content=[\\\"'](.*?)[\\\"']").find(html)
+        ?.groupValues?.getOrNull(1)?.split(",", "，")?.map { it.trim() }?.filter { it.isNotBlank() }?.take(8).orEmpty()
+    val cast = jsonLd?.optJSONArray("actor")?.let { actors ->
+        buildList {
+            for (i in 0 until minOf(12, actors.length())) {
+                val actor = actors.optJSONObject(i) ?: continue
+                val name = actor.optString("name")
+                if (name.isNotBlank()) add(DetailCast(name, "演员", null))
+            }
+        }
+    }.orEmpty()
+    val gallery = Regex("(?is)<img[^>]+(?:src|data-src)=[\\\"'](https?://[^\\\"']+)[\\\"']").findAll(html)
+        .map { it.groupValues[1] }.filter { it.contains("douban") }.distinct().take(8).toList()
+    return MediaDetailData(title, overview, poster, poster, year, genres, rating, "", cast, gallery, emptyList())
+}
+
+private object MediaDetailRepository {
+    private val memory = ConcurrentHashMap<String, Pair<Long, MediaDetailData>>()
+    @Volatile private var client: OkHttpClient? = null
+
+    private fun client(context: Context): OkHttpClient {
+        client?.let { return it }
+        synchronized(this) {
+            client?.let { return it }
+            val cache = Cache(File(context.applicationContext.cacheDir, "tmdb_detail_http"), 32L * 1024L * 1024L)
+            return OkHttpClient.Builder()
+                .cache(cache)
+                .connectTimeout(5, TimeUnit.SECONDS)
+                .readTimeout(8, TimeUnit.SECONDS)
+                .callTimeout(10, TimeUnit.SECONDS)
+                .build()
+                .also { client = it }
+        }
+    }
+
+    fun cached(target: MediaDetailTarget): MediaDetailData? {
+        val key = target.mediaType + "-" + target.id + if (target.mediaType == "search") "|${target.resourceName}|${target.sourceSiteName}" else ""
+        val entry = memory[key] ?: return null
+        return entry.second.takeIf { System.currentTimeMillis() - entry.first < 15 * 60 * 1000L }
+    }
+
+    fun clearDiskCache() {
+        memory.clear()
+        runCatching { client?.cache?.close() }
+        client = null
+    }
+
+    suspend fun load(context: Context, target: MediaDetailTarget): MediaDetailData = withContext(Dispatchers.IO) {
+        val key = target.mediaType + "-" + target.id + if (target.mediaType == "search") "|${target.resourceName}|${target.sourceSiteName}" else ""
+        cached(target)?.let { return@withContext it }
+        if (target.mediaType == "douban") {
+            val request = Request.Builder().url("https://m.douban.com/subject/" + target.id + "/")
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/122.0 Mobile Safari/537.36")
+                .header("Referer", "https://m.douban.com/")
+                .build()
+            val html = client(context).newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("豆瓣详情加载失败：HTTP " + response.code)
+                response.body?.string().orEmpty()
+            }
+            val result = parseDoubanDetail(target, html)
+            memory[key] = System.currentTimeMillis() to result
+            return@withContext result
+        }
+        if (target.mediaType == "search") {
+            val posterPrefs = context.applicationContext.getSharedPreferences("guangmu_resource_configs", Context.MODE_PRIVATE)
+            val doubanEnabled = posterPrefs.getBoolean("douban_enabled", false)
+            val fallback = MediaDetailData(
+                title = target.title, overview = "",
+                posterUrl = target.posterUrl, backdropUrl = target.posterUrl,
+                year = "", genres = emptyList(), rating = "", runtime = "",
+                cast = emptyList(), gallery = emptyList(), similar = emptyList()
+            )
+            if (doubanEnabled) {
+                val doubanMatch = runCatching {
+                    val queryUrl = okhttp3.HttpUrl.Builder().scheme("https").host("m.douban.com")
+                        .addPathSegments("rexxar/api/v2/search")
+                        .addQueryParameter("q", target.title.ifBlank { target.id })
+                        .addQueryParameter("start", "0").addQueryParameter("count", "20")
+                        .addQueryParameter("cat", "1002").build()
+                    val payload = client(context).newCall(Request.Builder().url(queryUrl)
+                        .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/122.0 Mobile Safari/537.36")
+                        .header("Referer", "https://m.douban.com/")
+                        .header("X-Requested-With", "XMLHttpRequest").build()).execute().use { response ->
+                        if (!response.isSuccessful) JSONObject() else JSONObject(response.body?.string().orEmpty())
+                    }
+                    val subjects = payload.optJSONArray("subjects")
+                        ?: payload.optJSONObject("subjects")?.optJSONArray("items")
+                        ?: payload.optJSONArray("items") ?: org.json.JSONArray()
+                    (0 until subjects.length()).asSequence().mapNotNull { subjects.optJSONObject(it) }
+                        .map { it.optJSONObject("target") ?: it }
+                        .firstOrNull { subject ->
+                            val title = subject.optString("title").ifBlank { subject.optString("name") }
+                            val type = subject.optString("target_type").ifBlank { subject.optString("type") }
+                            (type.isBlank() || type == "movie" || type == "tv") &&
+                                (title.equals(target.title, true) || title.contains(target.title, true) || target.title.contains(title, true))
+                        }
+                }.getOrNull()
+                val doubanId = doubanMatch?.optString("id").orEmpty()
+                if (doubanId.isNotBlank()) {
+                    val doubanTitle = doubanMatch?.optString("title").orEmpty().ifBlank { target.title }
+                    val doubanPoster = doubanMatch?.optString("cover_url")?.takeIf { it.startsWith("http") } ?: target.posterUrl
+                    val resolved = target.copy(mediaType = "douban", id = doubanId, title = doubanTitle, posterUrl = doubanPoster)
+                    val result = load(context, resolved)
+                    if (result.overview.isNotBlank() || result.posterUrl != null || result.genres.isNotEmpty()) {
+                        val preferred = if (target.posterUrl != null) result.copy(posterUrl = target.posterUrl, backdropUrl = target.posterUrl) else result
+                        memory[key] = System.currentTimeMillis() to preferred
+                        return@withContext preferred
+                    }
+                }
+                // If Douban search has no usable subject, continue to the metadata fallback below.
+                // The selected poster provider remains Douban; the subscription poster is retained as fallback.
+            }
+
+            val configuredBase = posterPrefs.getString("tmdb_custom_base", "").orEmpty().trim().trimEnd('/')
+                .ifBlank { "https://api.ayougm.cn" }
+            val apiBase = if (configuredBase.endsWith("/3")) configuredBase else "$configuredBase/3"
+            val searchUrl = (apiBase.toHttpUrlOrNull()?.newBuilder()
+                ?.addPathSegments("search/multi")
+                ?.addQueryParameter("query", target.title.ifBlank { target.id })
+                ?.addQueryParameter("language", "zh-CN")
+                ?.addQueryParameter("include_adult", "false")
+                ?.apply {
+                    posterPrefs.getString("tmdb_custom_key", "").orEmpty().trim()
+                        .takeIf { it.isNotBlank() }?.let { addQueryParameter("api_key", it) }
+                }?.build()) ?: throw IOException("TMDB 地址无效")
+            val response = client(context).newCall(Request.Builder().url(searchUrl).header("Accept", "application/json").build()).execute()
+            val match = response.use { res ->
+                if (!res.isSuccessful) null
+                else {
+                    val results = JSONObject(res.body?.string().orEmpty()).optJSONArray("results")
+                    (0 until (results?.length() ?: 0)).asSequence()
+                        .mapNotNull { results?.optJSONObject(it) }
+                        .firstOrNull { candidate ->
+                            val candidateType = candidate.optString("media_type")
+                            val candidateTitle = candidate.optString("title").ifBlank { candidate.optString("name") }
+                            (candidateType == "movie" || candidateType == "tv") &&
+                                (candidateTitle.equals(target.title, true) || candidateTitle.contains(target.title, true) || target.title.contains(candidateTitle, true))
+                        }
+                }
+            }
+            if (match != null) {
+                val resolvedType = match.optString("media_type")
+                val resolvedId = match.optString("id")
+                val resolvedTarget = target.copy(mediaType = resolvedType, id = resolvedId)
+                val result = load(context, resolvedTarget)
+                val preferred = if (target.posterUrl != null) result.copy(posterUrl = target.posterUrl, backdropUrl = target.posterUrl) else result
+                memory[key] = System.currentTimeMillis() to preferred
+                return@withContext preferred
+            }
+            memory[key] = System.currentTimeMillis() to fallback
+            return@withContext fallback
+        }
+        if (target.mediaType != "movie" && target.mediaType != "tv") throw IOException("不支持的影视类型")
+        val prefs = context.applicationContext.getSharedPreferences("guangmu_resource_configs", Context.MODE_PRIVATE)
+        val configuredBase = prefs.getString("tmdb_custom_base", "").orEmpty().trim().trimEnd('/')
+            .ifBlank { "https://api.ayougm.cn" }
+        val apiBase = if (configuredBase.endsWith("/3")) configuredBase else "$configuredBase/3"
+        val url = (apiBase.toHttpUrlOrNull()?.newBuilder()
+            ?.addPathSegments(target.mediaType + "/" + target.id)
+            ?.addQueryParameter("language", "zh-CN")
+            ?.addQueryParameter("append_to_response", "credits,similar,images")
+            ?.apply {
+                prefs.getString("tmdb_custom_key", "").orEmpty().trim()
+                    .takeIf { it.isNotBlank() }?.let { addQueryParameter("api_key", it) }
+            }?.build()) ?: throw IOException("TMDB 地址无效")
+        val request = Request.Builder().url(url).header("Accept", "application/json").build()
+        val json = client(context).newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("详情加载失败：HTTP " + response.code)
+            JSONObject(response.body?.string().orEmpty())
+        }
+        val result = parseMediaDetail(target, json)
+        memory[key] = System.currentTimeMillis() to result
+        result
+    }
+
+
+
+}
+
+private object DetailImageLoader {
+    private val memory = object : LruCache<String, Bitmap>(32 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val inFlight = ConcurrentHashMap<String, Deferred<Bitmap?>>()
+    @Volatile private var client: OkHttpClient? = null
+
+    fun initialize(context: Context) {
+        if (client != null) return
+        synchronized(this) {
+            if (client == null) {
+                client = OkHttpClient.Builder()
+                    .cache(Cache(File(context.applicationContext.cacheDir, "tmdb_detail_images"), 64L * 1024L * 1024L))
+                    .connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(8, TimeUnit.SECONDS)
+                    .callTimeout(10, TimeUnit.SECONDS)
+                    .build()
+            }
+        }
+    }
+
+    fun cached(url: String?): Bitmap? = url?.let(memory::get)
+
+    fun clearCache() {
+        memory.evictAll()
+        runCatching { client?.cache?.close() }
+        client = null
+    }
+
+    suspend fun load(url: String?): Bitmap? {
+        if (url.isNullOrBlank()) return null
+        memory.get(url)?.let { return it }
+        val task = inFlight.computeIfAbsent(url) {
+            scope.async {
+                try {
+                    (client ?: return@async null).newCall(
+                        Request.Builder().url(url).header("Accept", "image/*").build()
+                    ).execute().use { response ->
+                        if (!response.isSuccessful) null
+                        else response.body?.byteStream()?.use(BitmapFactory::decodeStream)
+                    }?.also { memory.put(url, it) }
+                } catch (error: Throwable) {
+                    if (error is CancellationException) throw error
+                    null
+                }
+            }
+        }
+        return try { task.await() } finally { inFlight.remove(url, task) }
+    }
+}
+
+@Composable
+fun MediaDetailScreen(
+    target: MediaDetailTarget,
+    onBack: () -> Unit,
+    onOpenRelated: (MediaDetailTarget) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var detail by remember(target) { mutableStateOf(MediaDetailRepository.cached(target)) }
+    var loading by remember(target) { mutableStateOf(true) }
+    var error by remember(target) { mutableStateOf<String?>(null) }
+    val bookmarkKey = target.mediaType + "-" + target.id
+    val bookmarkPrefs = remember(context) {
+        context.getSharedPreferences("media_detail_bookmarks", Context.MODE_PRIVATE)
+    }
+    var bookmarked by remember(target) { mutableStateOf(bookmarkPrefs.getBoolean(bookmarkKey, false)) }
+    val libraryPrefs = remember(context) {
+        context.getSharedPreferences("media_library", Context.MODE_PRIVATE)
+    }
+    var showOverviewDialog by remember(target) { mutableStateOf(false) }
+    var showDownloadDialog by remember(target) { mutableStateOf(false) }
+    var downloadOptions by remember(target) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    var downloadHeaders by remember(target) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var selectedDownloadUrls by remember(target) { mutableStateOf<Set<String>>(emptySet()) }
+    val downloadScope = rememberCoroutineScope()
+
+    LaunchedEffect(target) {
+        DetailImageLoader.initialize(context.applicationContext)
+        loading = true
+        error = null
+        try {
+            detail = MediaDetailRepository.load(context.applicationContext, target)
+        } catch (problem: Throwable) {
+            if (problem is CancellationException) throw problem
+            error = problem.message ?: "详情暂时无法加载"
+        } finally {
+            loading = false
+        }
+    }
+
+    var sourceLookup by remember(target) { mutableStateOf<SubscriptionLookupResult?>(null) }
+    var selectedPlaybackSource by remember(target) { mutableStateOf("") }
+    var selectedSourceYear by remember(target) { mutableStateOf("") }
+    var episodeOrderAscending by remember(target) { mutableStateOf(true) }
+    var sourceLoading by remember(target) { mutableStateOf(false) }
+    var sourceReloadKey by remember(target) { mutableIntStateOf(0) }
+    var playbackSourceManuallySelected by remember(target) { mutableStateOf(false) }
+    var playingUrl by remember(target) { mutableStateOf<String?>(null) }
+    var playingEpisodeName by remember(target) { mutableStateOf("") }
+    var playingHeaders by remember(target) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var playbackError by remember(target) { mutableStateOf<String?>(null) }
+    var playbackBuffering by remember(target) { mutableStateOf(false) }
+    var playbackRetryKey by remember(target) { mutableIntStateOf(0) }
+    val playbackHttpFactory = remember(context, target) {
+        DefaultHttpDataSource.Factory()
+            .setUserAgent("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20_000)
+            .setReadTimeoutMs(45_000)
+    }
+    val detailPlayer = remember(context, target) {
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(15_000, 50_000, 1_500, 3_000)
+            .setPrioritizeTimeOverSizeThresholds(true)
+            .build()
+        ExoPlayer.Builder(context)
+            .setTrackSelector(DefaultTrackSelector(context))
+            .setLoadControl(loadControl)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(OfflineMediaStore.playbackDataSourceFactory(context, playbackHttpFactory)))
+            .build()
+            .apply {
+                playWhenReady = false
+                repeatMode = Player.REPEAT_MODE_OFF
+                setHandleAudioBecomingNoisy(true)
+                setWakeMode(C.WAKE_MODE_NETWORK)
+            }
+    }
+    BackHandler(enabled = playingUrl != null) { playingUrl = null }
+    DisposableEffect(detailPlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                playbackBuffering = playbackState == Player.STATE_BUFFERING
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                val cause = generateSequence(error as Throwable?) { it.cause }
+                    .mapNotNull { it.localizedMessage?.takeIf(String::isNotBlank) }
+                    .distinct()
+                    .take(3)
+                    .joinToString(" · ")
+                playbackError = error.errorCodeName + if (cause.isNotBlank()) "：" + cause else ""
+                android.util.Log.e("MediaDetail", "Playback failed (" + error.errorCodeName + ")", error)
+            }
+        }
+        detailPlayer.addListener(listener)
+        onDispose {
+            detailPlayer.removeListener(listener)
+            detailPlayer.release()
+        }
+    }
+    var playbackResolving by remember(target) { mutableStateOf(false) }
+    LaunchedEffect(playingUrl, playingHeaders, playbackRetryKey) {
+        val url = playingUrl
+        if (url.isNullOrBlank()) {
+            playbackResolving = false
+            detailPlayer.playWhenReady = false
+            detailPlayer.stop()
+        } else {
+            playbackError = null
+            playbackResolving = true
+            try {
+                val path = Uri.parse(url).path.orEmpty().lowercase()
+                val isSharePage = path.contains("/share/") || path.endsWith(".html") || path.endsWith(".htm")
+                val resolvedUrl = if (isSharePage) resolveSharePlaybackUrl(url, playingHeaders) else url
+                val requestHeaders = playingHeaders.toMutableMap()
+                if (isSharePage) requestHeaders.putIfAbsent("Referer", url.substringBefore("/share/").trimEnd('/') + "/")
+                playbackHttpFactory.setDefaultRequestProperties(requestHeaders)
+                val uri = Uri.parse(resolvedUrl)
+                val mediaPath = uri.path.orEmpty().lowercase()
+                val mimeType = when {
+                    mediaPath.endsWith(".m3u8") || resolvedUrl.contains(".m3u8", true) -> MimeTypes.APPLICATION_M3U8
+                    mediaPath.endsWith(".mpd") || resolvedUrl.contains(".mpd", true) -> MimeTypes.APPLICATION_MPD
+                    else -> null
+                }
+                val mediaItem = MediaItem.Builder().setUri(uri)
+                    .apply { if (mimeType != null) setMimeType(mimeType) }.build()
+                detailPlayer.setMediaItem(mediaItem)
+                detailPlayer.prepare()
+                val saved = runCatching {
+                    org.json.JSONObject(libraryPrefs.getString("history_${bookmarkKey}", "{}").orEmpty())
+                }.getOrNull()
+                val resumeUrl = saved?.optString("lastPlaybackUrl").orEmpty()
+                val resumePosition = saved?.optLong("playbackPosition", 0L) ?: 0L
+                if (resumeUrl == url && resumePosition > 5_000L) {
+                    detailPlayer.seekTo(resumePosition)
+                    Toast.makeText(context, "已从上次观看位置继续", Toast.LENGTH_SHORT).show()
+                }
+                detailPlayer.playWhenReady = true
+            } catch (problem: Throwable) {
+                if (problem is CancellationException) throw problem
+                playbackError = problem.message ?: "分享页解析失败"
+                android.util.Log.e("MediaDetail", "Share page resolution failed", problem)
+            } finally {
+                playbackResolving = false
+            }
+        }
+    }
+    LaunchedEffect(detailPlayer, playingUrl, playingEpisodeName) {
+        val activeUrl = playingUrl ?: return@LaunchedEffect
+        while (playingUrl == activeUrl) {
+            delay(5_000)
+            val position = detailPlayer.currentPosition.coerceAtLeast(0L)
+            val duration = detailPlayer.duration.takeIf { it > 0L } ?: 0L
+            if (detailPlayer.isPlaying && position > 0L) {
+                val media = detail
+                val entry = runCatching {
+                    org.json.JSONObject(libraryPrefs.getString("history_${bookmarkKey}", "{}").orEmpty())
+                }.getOrElse { org.json.JSONObject() }
+                entry.put("id", target.id)
+                entry.put("mediaType", target.mediaType)
+                entry.put("title", media?.title?.ifBlank { target.title } ?: target.title)
+                entry.put("poster", media?.posterUrl ?: target.posterUrl.orEmpty())
+                entry.put("year", media?.year.orEmpty())
+                entry.put("genres", org.json.JSONArray(media?.genres.orEmpty()))
+                entry.put("lastPlaybackUrl", activeUrl)
+                entry.put("episode", playingEpisodeName)
+                entry.put("playbackPosition", position)
+                entry.put("playbackDuration", duration)
+                entry.put("updatedAt", System.currentTimeMillis())
+                libraryPrefs.edit().putString("history_${bookmarkKey}", entry.toString()).apply()
+            }
+        }
+    }
+    LaunchedEffect(target, detail?.title, detail?.year, sourceReloadKey) {
+        val sourceTitle = detail?.title ?: target.title
+        if (sourceTitle.isBlank()) return@LaunchedEffect
+        sourceLoading = true
+        sourceLookup = null
+        selectedPlaybackSource = ""
+        playbackSourceManuallySelected = false
+        try {
+            SubscriptionSourceRepository.searchPlaybackFlow(
+                context.applicationContext,
+                sourceTitle,
+                detail?.year.orEmpty(),
+                target.sourceSiteName
+            ).collect { update ->
+                // Keep the tapped search provider at the front while accepting each
+                // provider's result immediately as it arrives.
+                val preferredSiteNames = update.sites.filter { site ->
+                    (target.sourceSiteName.isNotBlank() && site.name.equals(target.sourceSiteName, true)) ||
+                        (target.resourceName.isNotBlank() &&
+                            (site.resourceName.equals(target.resourceName, true) ||
+                                site.name.equals(target.resourceName, true)))
+                }.map { it.name }.toSet()
+                fun isPreferredLine(line: com.bin624.reeds.data.source.SourcePlaybackLine): Boolean =
+                    preferredSiteNames.any { siteName ->
+                        line.siteName.equals(siteName, true) ||
+                            line.siteName.startsWith("$siteName ·", true) ||
+                            line.siteName.startsWith("$siteName -", true)
+                    }
+                val orderedLines = update.lines.withIndex()
+                    .sortedWith(compareBy<IndexedValue<com.bin624.reeds.data.source.SourcePlaybackLine>>(
+                        { if (isPreferredLine(it.value)) 0 else 1 },
+                        { it.index }
+                    )).map { it.value }
+                sourceLookup = SubscriptionLookupResult(
+                    sites = update.sites,
+                    lines = orderedLines,
+                    unsupportedSites = 0,
+                    failedSites = update.failedSites,
+                    diagnostics = update.diagnostics
+                )
+                val preferredLine = orderedLines.firstOrNull { isPreferredLine(it) }
+                if (!playbackSourceManuallySelected) {
+                    selectedPlaybackSource = preferredLine?.siteName
+                        ?: orderedLines.firstOrNull()?.siteName.orEmpty()
+                }
+                if (update.isComplete) sourceLoading = false
+            }
+        } catch (problem: Throwable) {
+            if (problem is CancellationException) throw problem
+            android.util.Log.w("MediaDetail", "Subscription source lookup failed", problem)
+            sourceLookup = sourceLookup?.copy(
+                diagnostics = sourceLookup?.diagnostics.orEmpty() + (problem.message ?: "播放源加载失败")
+            )
+        } finally {
+            sourceLoading = false
+        }
+    }
+
+    if (showDownloadDialog) {
+        AlertDialog(
+            onDismissRequest = { showDownloadDialog = false },
+            title = { Text("选择下载集数", color = Color(0xFF26364A), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = {
+                            selectedDownloadUrls = if (selectedDownloadUrls.size == downloadOptions.size) emptySet() else downloadOptions.map { it.second }.toSet()
+                        }) { Text(if (selectedDownloadUrls.size == downloadOptions.size) "取消全选" else "全选", color = Color(0xFF347FD1)) }
+                    }
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        items(downloadOptions) { option ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                selectedDownloadUrls = if (option.second in selectedDownloadUrls) selectedDownloadUrls - option.second else selectedDownloadUrls + option.second
+                            }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material.Checkbox(
+                                    checked = option.second in selectedDownloadUrls,
+                                    onCheckedChange = { checked -> selectedDownloadUrls = if (checked) selectedDownloadUrls + option.second else selectedDownloadUrls - option.second },
+                                    colors = androidx.compose.material.CheckboxDefaults.colors(checkedColor = Color(0xFF347FD1))
+                                )
+                                Text(option.first, color = Color(0xFF26364A), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val selected = downloadOptions.filter { it.second in selectedDownloadUrls }
+                    showDownloadDialog = false
+                    downloadScope.launch {
+                        var queued = 0
+                        selected.forEach { (episodeName, episodeUrl) ->
+                            runCatching {
+                                val path = Uri.parse(episodeUrl).path.orEmpty().lowercase()
+                                val resolved = if (path.contains("/share/") || path.endsWith(".html") || path.endsWith(".htm"))
+                                    resolveSharePlaybackUrl(episodeUrl, downloadHeaders) else episodeUrl
+                                startMediaDownload(context, (detail?.title ?: target.title) + " - " + episodeName, resolved, downloadHeaders)
+                                queued++
+                            }.onFailure { problem ->
+                                Toast.makeText(context, problem.message ?: "下载任务创建失败", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                        if (queued > 0) Toast.makeText(context, "已加入 " + queued + " 个下载任务", Toast.LENGTH_SHORT).show()
+                    }
+                }, enabled = selectedDownloadUrls.isNotEmpty()) { Text("确认下载（" + selectedDownloadUrls.size + "）", color = Color(0xFF347FD1)) }
+            },
+            dismissButton = { TextButton(onClick = { showDownloadDialog = false }) { Text("取消", color = Color.Gray) } },
+            backgroundColor = Color.White,
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+
+    if (showOverviewDialog) {
+        AlertDialog(
+            onDismissRequest = { showOverviewDialog = false },
+            title = {
+                Text("简介", color = Color(0xFF26364A), fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Box(
+                    Modifier.fillMaxWidth().heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        detail?.overview.orEmpty(),
+                        color = Color(0xFF55515B),
+                        fontSize = 14.sp,
+                        lineHeight = 22.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showOverviewDialog = false }) {
+                    Text("关闭", color = Color(0xFF347FD1))
+                }
+            },
+            shape = RoundedCornerShape(22.dp),
+            backgroundColor = Color.White
+        )
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize().background(Color(0xFFF1EFF4)),
+        contentPadding = PaddingValues(bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp)
+    ) {
+        item {
+            DetailHero(
+                target = target, detail = detail, bookmarked = bookmarked, onBack = onBack,
+                playerContent = {
+                    Column(Modifier.fillMaxWidth().background(Color.Black)) {
+                        Box {
+                            AndroidView(
+                                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).heightIn(min = 190.dp, max = 260.dp),
+                                factory = { viewContext ->
+                                    PlayerView(viewContext).apply {
+                                        player = detailPlayer
+                                        useController = true
+                                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                        controllerAutoShow = playingUrl != null
+                                        controllerShowTimeoutMs = 4_000
+                                        setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                                        setKeepContentOnPlayerReset(true)
+                                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                                    }
+                                },
+                                update = {
+                                    it.player = detailPlayer
+                                    it.controllerAutoShow = playingUrl != null
+                                }
+                            )
+                            if (playbackBuffering || playbackResolving) {
+                                Box(Modifier.fillMaxSize().background(Color(0x33000000)), contentAlignment = Alignment.Center) {
+                                    androidx.compose.material.CircularProgressIndicator(
+                                        modifier = Modifier.size(34.dp), color = Color.White, strokeWidth = 2.5.dp
+                                    )
+                                }
+                            }
+                            if (playingUrl == null) {
+                                Box(
+                                    Modifier.fillMaxSize().background(Color(0xFF111318)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("选择下方集数开始播放", color = Color(0xFFB9BEC8), fontSize = 13.sp)
+                                }
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                playbackError?.let { "播放失败：$it" }
+                                    ?: if (playbackResolving) "正在解析分享页播放地址…" else if (playingUrl == null) "光幕播放器" else "正在播放订阅源线路",
+                                color = Color.White, fontSize = 11.sp, modifier = Modifier.weight(1f)
+                            )
+                            if (playbackError != null && playingUrl != null) {
+                                Text("重试", color = Color(0xFFB8D7FF), fontSize = 12.sp,
+                                    modifier = Modifier.clickable { playbackError = null; playbackRetryKey++ }.padding(7.dp))
+                            }
+                            if (playingUrl != null) {
+                                Text("停止", color = Color.White, fontSize = 12.sp,
+                                    modifier = Modifier.clickable { playingUrl = null }.padding(7.dp))
+                            }
+                        }
+                    }
+                },
+                onBookmark = {
+                    bookmarked = !bookmarked
+                    bookmarkPrefs.edit().putBoolean(bookmarkKey, bookmarked).apply()
+                    if (bookmarked) {
+                        val media = detail
+                        val entry = org.json.JSONObject().apply {
+                            put("id", target.id)
+                            put("mediaType", target.mediaType)
+                            put("title", media?.title?.ifBlank { target.title } ?: target.title)
+                            put("poster", media?.posterUrl ?: target.posterUrl.orEmpty())
+                            put("year", media?.year.orEmpty())
+                            put("genres", org.json.JSONArray(media?.genres.orEmpty()))
+                            put("updatedAt", System.currentTimeMillis())
+                        }
+                        libraryPrefs.edit().putString("favorite_${bookmarkKey}", entry.toString()).apply()
+                    } else {
+                        libraryPrefs.edit().remove("favorite_${bookmarkKey}").apply()
+                    }
+                },
+                onDownload = {
+                    val activeLine = sourceLookup?.lines?.firstOrNull { it.siteName == selectedPlaybackSource }
+                        ?: sourceLookup?.lines?.firstOrNull()
+                    if (activeLine == null || activeLine.episodes.isEmpty()) {
+                        Toast.makeText(context, "当前没有可下载的选集，请等待播放源加载完成", Toast.LENGTH_SHORT).show()
+                    } else {
+                        downloadOptions = activeLine.episodes.mapIndexed { index, episode ->
+                            displayEpisodeLabel(episode.name, index, false) to episode.url
+                        }
+                        downloadHeaders = activeLine.headers
+                        selectedDownloadUrls = emptySet()
+                        showDownloadDialog = true
+                    }
+                },
+                onShowOverview = { showOverviewDialog = true }
+            )
+        }
+        item {
+            Column(Modifier.padding(horizontal = 22.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                if (detail != null) {
+                    if (sourceLoading || sourceLookup != null) {
+                        DetailSectionTitle("播放源")
+                        when {
+                            sourceLoading && sourceLookup?.lines.isNullOrEmpty() -> {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    androidx.compose.material.CircularProgressIndicator(
+                                        modifier = Modifier.size(17.dp), color = Color(0xFF7662A8), strokeWidth = 2.dp
+                                    )
+                                    val done = sourceLookup?.let { it.sites.size.coerceAtMost(it.failedSites + it.lines.size) } ?: 0
+                                    Text(
+                                        if (sourceLookup?.lines?.isNotEmpty() == true)
+                                            "已加载 ${sourceLookup?.lines?.map { it.siteName }?.distinct()?.size ?: 0} 个播放源，正在继续查询其他来源…"
+                                        else "正在查询订阅源，结果将逐个显示…",
+                                        color = Color(0xFF85818B), fontSize = 12.sp
+                                    )
+                                }
+                            }
+                            sourceLookup?.lines?.isNotEmpty() == true -> {
+                                val sourceLines = sourceLookup!!.lines
+                                val sourceNames = sourceLines.map { it.siteName }.distinct()
+                                val activeSource = sourceLines.firstOrNull { it.siteName == selectedPlaybackSource }
+                                    ?: sourceLines.first()
+                                val isVariety = detail?.genres.orEmpty().any {
+                                    it.contains("综艺") || it.contains("真人秀") || it.contains("脱口秀") || it.contains("游戏秀")
+                                }
+                                val sourceEpisodes = remember(activeSource, isVariety) {
+                                    val deduplicated = activeSource.episodes.distinctBy { episode ->
+                                        val urlKey = episode.url.trim().substringBefore("#").trimEnd('/').lowercase()
+                                        val key = if (isVariety) varietyEpisodeSortKey(episode.name) ?: episodeNumberSortKey(episode.name)
+                                            else episodeNumberSortKey(episode.name) ?: varietyEpisodeSortKey(episode.name)
+                                        when {
+                                            key != null -> "episode:$key"
+                                            urlKey.isNotBlank() -> "url:$urlKey"
+                                            else -> "name:${episode.name.trim().lowercase()}"
+                                        }
+                                    }
+                                    val indexed = deduplicated.mapIndexed { index, episode ->
+                                        val key = if (isVariety) varietyEpisodeSortKey(episode.name) ?: episodeNumberSortKey(episode.name)
+                                            else episodeNumberSortKey(episode.name) ?: varietyEpisodeSortKey(episode.name)
+                                        Triple(episode, key, index)
+                                    }
+                                    if (indexed.count { it.second != null } >= 2) {
+                                        indexed.sortedWith(compareBy<Triple<com.bin624.reeds.data.source.SourceEpisode, Long?, Int>>(
+                                            { it.second ?: Long.MAX_VALUE }, { it.third }
+                                        )).map { it.first }
+                                    } else deduplicated
+                                }
+                                val sourceYears = sourceEpisodes.mapNotNull { episode ->
+                                    Regex("(?:19|20)\\d{2}").find(episode.name)?.value
+                                }.distinct().sortedDescending()
+                                val activeYear = selectedSourceYear.takeIf { it in sourceYears } ?: sourceYears.firstOrNull().orEmpty()
+                                val yearFilteredEpisodes = if (isVariety && activeYear.isNotBlank()) {
+                                    sourceEpisodes.filter { Regex("(?:19|20)\\d{2}").find(it.name)?.value == activeYear }
+                                } else sourceEpisodes
+                                val visibleEpisodes = if (episodeOrderAscending) yearFilteredEpisodes else yearFilteredEpisodes.asReversed()
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    if (sourceLoading) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            androidx.compose.material.CircularProgressIndicator(
+                                                modifier = Modifier.size(13.dp), color = Color(0xFF7662A8), strokeWidth = 1.7.dp
+                                            )
+                                            Text(
+                                                "已加载部分播放源，正在继续查询其他来源…",
+                                                color = Color(0xFF85818B), fontSize = 10.sp
+                                            )
+                                        }
+                                    }
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(sourceNames) { sourceName ->
+                                            val selected = sourceName == activeSource.siteName
+                                            Text(
+                                                sourceName,
+                                                Modifier.clip(RoundedCornerShape(18.dp))
+                                                    .background(Color.White)
+                                                    .clickable { playbackSourceManuallySelected = true; selectedPlaybackSource = sourceName }
+                                                    .padding(horizontal = 15.dp, vertical = 8.dp),
+                                                color = Color.Black,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                        Text(
+                                            if (episodeOrderAscending) "正序" else "倒序",
+                                            Modifier.clip(RoundedCornerShape(12.dp))
+                                                .background(Color.White)
+                                                .clickable { episodeOrderAscending = !episodeOrderAscending }
+                                                .padding(horizontal = 13.dp, vertical = 7.dp),
+                                            color = Color.Black, fontSize = 11.sp
+                                        )
+                                    }
+                                    if (isVariety && sourceYears.isNotEmpty()) {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            items(sourceYears) { year ->
+                                                val selected = activeYear == year
+                                                Text(
+                                                    year,
+                                                    Modifier.clip(RoundedCornerShape(9.dp))
+                                                        .background(Color.White)
+                                                        .clickable { selectedSourceYear = year }
+                                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    color = Color.Black,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                                )
+                                            }
+                                        }
+                                    }
+                                    visibleEpisodes.mapIndexed { index, episode ->
+                                        episode to displayEpisodeLabel(episode.name, index, isVariety)
+                                    }.chunked(4).forEach { rowEpisodes ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            rowEpisodes.forEach { (episode, displayName) ->
+                                                Box(
+                                                    Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
+                                                        .background(Color.White)
+                                                        .clickable {
+                                                            playingHeaders = activeSource.headers
+                                                            playingEpisodeName = displayName
+                                                            playingUrl = episode.url
+                                                        }.padding(horizontal = 7.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        displayName,
+                                                        Modifier.fillMaxWidth().basicMarquee(),
+                                                        color = Color.Black, fontSize = 11.sp,
+                                                        maxLines = 1, overflow = TextOverflow.Clip
+                                                    )
+                                                }
+                                            }
+                                            repeat(4 - rowEpisodes.size) {
+                                                Spacer(Modifier.weight(1f).height(38.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            else -> {
+                                val unsupported = sourceLookup?.unsupportedSites ?: 0
+                                val failed = sourceLookup?.failedSites ?: 0
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        if (sourceLookup?.lines?.isEmpty() == true)
+                                            "已查询 ${sourceLookup?.sites?.size ?: 0} 个订阅节点，暂未获取到可播放线路。"
+                                        else "播放源加载完成；失败节点：$failed" + if (unsupported > 0) "，暂不支持：$unsupported" else "",
+                                        color = Color(0xFF85818B), fontSize = 11.sp, lineHeight = 17.sp
+                                    )
+                                    sourceLookup?.diagnostics.orEmpty().forEach { message ->
+                                        Text(message, color = Color(0xFF9A6B55), fontSize = 10.sp, lineHeight = 15.sp)
+                                    }
+                                    Text(
+                                        "重新加载播放源",
+                                        Modifier.clickable {
+                                            sourceReloadKey++
+                                            sourceLookup = null
+                                            selectedPlaybackSource = ""
+                                        }.padding(vertical = 6.dp),
+                                        color = Color(0xFF347FD1), fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                } else if (loading) {
+                    androidx.compose.material.CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp), color = Color(0xFF77717F), strokeWidth = 2.dp
+                    )
+                    Text("正在获取影片详情", color = Color(0xFF85818B), fontSize = 13.sp)
+                } else {
+                    Text(error ?: "详情暂时无法加载", color = Color(0xFF85818B), fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+private fun episodeNumberSortKey(name: String): Long? {
+    val value = name.trim()
+    Regex("""(?i)S\s*(\d{1,3})\s*E\s*(\d{1,4})""").find(value)?.let { match ->
+        val season = match.groupValues[1].toLongOrNull() ?: return@let
+        val episode = match.groupValues[2].toLongOrNull() ?: return@let
+        return season * 1_000_000L + episode
+    }
+    Regex("""(?i)(?:EP|E)\s*0*(\d{1,4})\b""").find(value)?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { return it }
+    Regex("""第\s*(\d{1,4})\s*[集话話回期]""").find(value)?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { return it }
+    Regex("""(?<!\d)(\d{1,4})\s*(?:集|话|話|回)""").find(value)?.groupValues?.getOrNull(1)?.toLongOrNull()?.let { return it }
+    return null
+}
+
+private fun varietyEpisodeSortKey(name: String): Long? {
+    val normalized = name.trim()
+    val year = Regex("(?:19|20)\\d{2}").find(normalized)?.value?.toLongOrNull() ?: 0L
+    val issue = Regex("(?:第\\s*)?(\\d{1,4})\\s*期").find(normalized)?.groupValues?.getOrNull(1)?.toLongOrNull()
+    if (issue != null) {
+        val part = when {
+            Regex("(?:上半|前半|上篇|上集|上)").containsMatchIn(normalized) -> 1L
+            Regex("(?:下半|后半|下篇|下集|下)").containsMatchIn(normalized) -> 2L
+            else -> 0L
+        }
+        return year * 10_000_000L + issue * 10L + part
+    }
+    val date = Regex("((?:19|20)\\d{2})[-/.年]?(\\d{1,2})?[-/.月]?(\\d{1,2})?").find(normalized)
+    if (date != null) {
+        val y = date.groupValues[1].toLongOrNull() ?: return null
+        val month = date.groupValues[2].toLongOrNull() ?: 0L
+        val day = date.groupValues[3].toLongOrNull() ?: 0L
+        return y * 10_000_000L + month * 100_000L + day * 100L
+    }
+    return null
+}
+
+private fun displayEpisodeLabel(name: String, index: Int, isVariety: Boolean): String {
+    if (!isVariety) return name
+    val normalized = name.trim()
+    val issueMatch = Regex("(?:第\\s*)?(\\d{1,4})\\s*期").find(normalized)
+    if (issueMatch != null) {
+        val number = issueMatch.groupValues[1].toIntOrNull() ?: (index + 1)
+        val suffix = when {
+            Regex("(?:上半|前半|上篇|上集|上)").containsMatchIn(normalized) -> "上"
+            Regex("(?:下半|后半|下篇|下集|下)").containsMatchIn(normalized) -> "下"
+            else -> ""
+        }
+        return "第${number}期${suffix}"
+    }
+    val numericIssue = Regex("(?<!\\d)(\\d{1,4})\\s*期").find(normalized)?.groupValues?.getOrNull(1)
+    if (numericIssue != null) return "第\${numericIssue.toIntOrNull() ?: (index + 1)}期"
+    return "第\${index + 1}期"
+}
+
+@Composable
+private fun DetailHero(
+    target: MediaDetailTarget,
+    detail: MediaDetailData?,
+    bookmarked: Boolean,
+    onBack: () -> Unit,
+    onBookmark: () -> Unit,
+    onDownload: () -> Unit,
+    playerContent: @Composable () -> Unit,
+    onShowOverview: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().background(Color(0xFFF1EFF4))
+            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            DetailRoundButton(Icons.Outlined.ArrowBack, onBack)
+            Spacer(Modifier.weight(1f))
+        }
+        // Player is permanently placed between the back/favorite actions and the poster.
+        playerContent()
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Box(
+                Modifier.width(104.dp).height(148.dp).clip(RoundedCornerShape(13.dp))
+                    .background(Color(0xFFE2DEE8))
+                    .border(1.dp, Color(0xFFE5EAF1), RoundedCornerShape(13.dp))
+            ) {
+                // The URL supplied by the active poster provider is authoritative.
+                DetailPhoto(target.posterUrl ?: detail?.posterUrl, Modifier.fillMaxSize())
+            }
+            Column(
+                Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(
+                    detail?.title ?: target.title,
+                    color = Color(0xFF26364A),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val meta = listOfNotNull(
+                    detail?.year?.takeIf { it.isNotBlank() },
+                    if (target.mediaType == "tv") "剧集" else "电影",
+                    detail?.genres?.takeIf { it.isNotEmpty() }?.take(2)?.joinToString(" · ")
+                ).joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(
+                        meta,
+                        color = Color(0xFF737F90),
+                        fontSize = 11.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (detail?.overview?.isNotBlank() == true) {
+                    Text(
+                        detail.overview,
+                        Modifier.fillMaxWidth().clickable(onClick = onShowOverview),
+                        color = Color(0xFF55515B),
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp,
+                        maxLines = 4,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        "查看全文",
+                        Modifier.clickable(onClick = onShowOverview),
+                        color = Color(0xFF347FD1),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            DetailActionPill(
+                icon = if (bookmarked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                label = if (bookmarked) "已收藏" else "收藏",
+                modifier = Modifier.weight(1f),
+                onClick = onBookmark
+            )
+            DetailActionPill(
+                icon = Icons.Outlined.FileDownload,
+                label = "下载",
+                modifier = Modifier.weight(1f),
+                onClick = onDownload
+            )
+        }
+    }
+}
+
+@Composable
+private fun DetailActionPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier.height(42.dp).clip(RoundedCornerShape(24.dp))
+            .background(Color.White).clickable(onClick = onClick)
+            .padding(horizontal = 18.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(label, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun DetailRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Box(
+        Modifier.size(42.dp).clip(CircleShape).background(Color(0xEFFFFFFF)).border(1.dp, Color.White, CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = Color(0xFF34465E), modifier = Modifier.size(21.dp))
+    }
+}
+
+@Composable
+private fun DetailSectionTitle(title: String) {
+    Text(title, color = Color(0xFF26364A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun DetailPhoto(
+    url: String?,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    val context = LocalContext.current
+    DetailImageLoader.initialize(context.applicationContext)
+    val bitmap by produceState<Bitmap?>(DetailImageLoader.cached(url), url) {
+        value = DetailImageLoader.load(url)
+    }
+    Box(modifier.background(Color(0xFFE2DEE8)), contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(bitmap!!.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = contentScale)
+        } else if (url.isNullOrBlank()) {
+            Text("光幕", color = Color(0xFF85818B), fontSize = 12.sp)
+        } else {
+            androidx.compose.material.CircularProgressIndicator(
+                modifier = Modifier.size(16.dp), color = Color(0xFF85818B), strokeWidth = 1.5.dp
+            )
+        }
+    }
+}
+
+
+internal fun clearMediaDetailHttpCache() {
+    MediaDetailRepository.clearDiskCache()
+}
+
+internal fun clearMediaDetailImageCache() {
+    DetailImageLoader.clearCache()
+}
+
+internal fun clearMediaDetailCaches() {
+    clearMediaDetailHttpCache()
+    clearMediaDetailImageCache()
+}
