@@ -350,6 +350,7 @@ object SubscriptionSourceRepository {
         val prefs = appContext.getSharedPreferences("guangmu_resource_configs", Context.MODE_PRIVATE)
         val raw = prefs.getString("items", "[]").orEmpty()
         val cacheKey = raw.hashCode().toString() + "|" + title.trim().lowercase() + "|" + preferredSiteName.trim().lowercase()
+        send(SubscriptionPlaybackUpdate(emptyList(), emptyList(), 0, 0, 0, false))
         val cachedPlayback = playbackLookupCache[cacheKey]
             ?.takeIf { System.currentTimeMillis() - it.first < 90_000L }?.second
         if (cachedPlayback != null && cachedPlayback.lines.isNotEmpty()) {
@@ -361,7 +362,6 @@ object SubscriptionSourceRepository {
             .filter { it.optBoolean("enabled", true) }
             .filter { it.optString("type") in listOf("订阅源", "TVBox订阅源", "影视资源采集站") }
             .map { it.optString("name").ifBlank { "未命名资源" } }.distinct()
-        send(SubscriptionPlaybackUpdate(emptyList(), emptyList(), 0, 0, 0, false))
         if (title.isBlank()) {
             send(SubscriptionPlaybackUpdate(emptyList(), emptyList(), 0, 0, 0, true))
             return@channelFlow
