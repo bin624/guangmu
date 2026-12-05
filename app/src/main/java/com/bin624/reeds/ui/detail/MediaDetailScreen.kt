@@ -572,7 +572,8 @@ fun MediaDetailScreen(
             activity.requestedOrientation = if (fullscreenPlayer)
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-            controller.isAppearanceLightStatusBars = !fullscreenPlayer
+            controller.isAppearanceLightStatusBars = fullscreenPlayer
+            activity.window.statusBarColor = android.graphics.Color.BLACK
             controller.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (fullscreenPlayer) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
@@ -631,6 +632,9 @@ fun MediaDetailScreen(
     var playingHeaders by remember(target) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var playbackError by remember(target) { mutableStateOf<String?>(null) }
     var playbackBuffering by remember(target) { mutableStateOf(false) }
+    var playbackResolving by remember(target) { mutableStateOf(false) }
+    var sourceCompletedSites by remember(target) { mutableIntStateOf(0) }
+    var sourceTotalSites by remember(target) { mutableIntStateOf(0) }
     var playbackRetryKey by remember(target) { mutableIntStateOf(0) }
     var playbackFailoverKey by remember(target) { mutableIntStateOf(0) }
     var failedPlaybackUrls by remember(target) { mutableStateOf<Set<String>>(emptySet()) }
@@ -664,8 +668,11 @@ fun MediaDetailScreen(
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 playbackBuffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_READY) playbackResolving = false
             }
             override fun onPlayerError(error: PlaybackException) {
+                playbackResolving = false
+                playbackBuffering = false
                 val cause = generateSequence(error as Throwable?) { it.cause }
                     .mapNotNull { it.localizedMessage?.takeIf(String::isNotBlank) }
                     .distinct()
@@ -682,16 +689,17 @@ fun MediaDetailScreen(
             detailPlayer.release()
         }
     }
-    var playbackResolving by remember(target) { mutableStateOf(false) }
     LaunchedEffect(playingUrl, playingHeaders, playbackRetryKey) {
         val url = playingUrl
         if (url.isNullOrBlank()) {
             playbackResolving = false
+            playbackBuffering = false
             detailPlayer.playWhenReady = false
             detailPlayer.stop()
         } else {
             playbackError = null
             playbackResolving = true
+            playbackBuffering = false
             val resumePositionForThisLoad = pendingResumePosition
             try {
                 val path = Uri.parse(url).path.orEmpty().lowercase()
@@ -717,10 +725,10 @@ fun MediaDetailScreen(
             } catch (problem: Throwable) {
                 if (problem is CancellationException) throw problem
                 playbackError = problem.message ?: "分享页解析失败"
+                playbackResolving = false
+                playbackBuffering = false
                 playbackFailoverKey++
                 android.util.Log.e("MediaDetail", "Share page resolution failed", problem)
-            } finally {
-                playbackResolving = false
             }
         }
     }
@@ -793,6 +801,8 @@ fun MediaDetailScreen(
         val sourceTitle = target.title.ifBlank { detail?.title.orEmpty() }
         if (sourceTitle.isBlank()) return@LaunchedEffect
         sourceLoading = true
+        sourceCompletedSites = 0
+        sourceTotalSites = 0
         sourceLookup = null
         selectedPlaybackSource = ""
         playbackSourceManuallySelected = false
@@ -803,6 +813,8 @@ fun MediaDetailScreen(
                 "",
                 target.sourceSiteName
             ).collect { update ->
+                sourceCompletedSites = update.completedSites
+                sourceTotalSites = update.totalSites
                 // Keep the tapped search provider at the front while accepting each
                 // provider's result immediately as it arrives.
                 val preferredSiteNames = update.sites.filter { site ->
@@ -1057,6 +1069,8 @@ fun MediaDetailScreen(
                 },
                 onRefresh = {
                     sourceReloadKey++
+                    sourceCompletedSites = 0
+                    sourceTotalSites = 0
                     sourceLookup = null
                     selectedPlaybackSource = ""
                     playbackSourceManuallySelected = false
@@ -1093,7 +1107,7 @@ fun MediaDetailScreen(
                                     Text(
                                         if (sourceLookup?.lines?.isNotEmpty() == true)
                                             "已加载 ${sourceLookup?.lines?.map { it.siteName }?.distinct()?.size ?: 0} 个播放源，正在继续查询其他来源…"
-                                        else "正在查询订阅源，结果将逐个显示…",
+                                        else "正在等待首条可播放线路（${sourceCompletedSites}/${sourceTotalSites}）…",
                                         color = Color(0xFF85818B), fontSize = 12.sp
                                     )
                                 }
@@ -1138,15 +1152,10 @@ fun MediaDetailScreen(
                                 val visibleEpisodes = if (episodeOrderAscending) yearFilteredEpisodes else yearFilteredEpisodes.asReversed()
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (sourceLoading) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            androidx.compose.material.CircularProgressIndicator(
-                                                modifier = Modifier.size(13.dp), color = Color(0xFF7662A8), strokeWidth = 1.7.dp
-                                            )
-                                            Text(
-                                                "已加载部分播放源，正在继续查询其他来源…",
-                                                color = Color(0xFF85818B), fontSize = 10.sp
-                                            )
-                                        }
+                                        Text(
+                                            "已找到 ${sourceNames.size} 个播放源，正在补充查询其他节点（${sourceCompletedSites}/${sourceTotalSites}）",
+                                            color = Color(0xFF85818B), fontSize = 10.sp
+                                        )
                                     }
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         items(sourceNames) { sourceName ->

@@ -85,8 +85,15 @@ internal fun MediaPlayerSurface(
             if (!dragging) position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.takeIf { it > 0L } ?: 0L
             val videoSize = player.videoSize
-            resolution = if (videoSize.width > 0 && videoSize.height > 0)
-                "${videoSize.width} × ${videoSize.height}" else "视频信息加载中"
+            resolution = when {
+                videoSize.width > 0 && videoSize.height > 0 ->
+                    "${videoSize.width} × ${videoSize.height}"
+                player.playbackState == androidx.media3.common.Player.STATE_READY ->
+                    "画面信息暂不可用"
+                player.playbackState == androidx.media3.common.Player.STATE_BUFFERING ->
+                    "正在缓冲"
+                else -> "等待视频信息"
+            }
             delay(350)
         }
     }
@@ -245,7 +252,7 @@ internal fun MediaPlayerSurface(
                     }
                 } else {
                     Column(
-                        Modifier.fillMaxWidth().statusBarsPadding(),
+                        Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -264,6 +271,11 @@ internal fun MediaPlayerSurface(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
+                        PlayerIconControl(
+                            if (player.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                            if (player.isPlaying) "暂停" else "播放",
+                            size = 36.dp
+                        ) { if (player.isPlaying) player.pause() else player.play() }
                         Text(formatPlayerTime(position), color = Color.White, fontSize = 10.sp)
                         PlayerProgressBar(
                             position = position,
@@ -275,11 +287,6 @@ internal fun MediaPlayerSurface(
                             modifier = Modifier.weight(1f)
                         )
                         Text(formatPlayerTime(duration), color = Color.White, fontSize = 10.sp)
-                        PlayerIconControl(
-                            if (player.isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                            if (player.isPlaying) "暂停" else "播放",
-                            size = 36.dp
-                        ) { if (player.isPlaying) player.pause() else player.play() }
                         PlayerIconControl(Icons.Outlined.Fullscreen, "横屏") { onEnterFullscreen() }
                     }
                 }
