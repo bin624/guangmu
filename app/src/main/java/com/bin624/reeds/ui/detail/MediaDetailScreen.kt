@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.runtime.*
 import androidx.activity.compose.BackHandler
 import androidx.core.view.WindowCompat
@@ -870,7 +871,7 @@ fun MediaDetailScreen(
     ) {
         item {
             DetailHero(
-                target = target, detail = detail, bookmarked = bookmarked, onBack = onBack,
+                target = target, detail = detail, bookmarked = bookmarked,
                 playerContent = {
                     Column(Modifier.fillMaxWidth().background(Color.Black)) {
                         MediaPlayerSurface(
@@ -915,6 +916,12 @@ fun MediaDetailScreen(
                     } else {
                         libraryPrefs.edit().remove("favorite_${bookmarkKey}").apply()
                     }
+                },
+                onRefresh = {
+                    sourceReloadKey++
+                    sourceLookup = null
+                    selectedPlaybackSource = ""
+                    playbackSourceManuallySelected = false
                 },
                 onDownload = {
                     val activeLine = sourceLookup?.lines?.firstOrNull { it.siteName == selectedPlaybackSource }
@@ -1176,95 +1183,84 @@ private fun DetailHero(
     target: MediaDetailTarget,
     detail: MediaDetailData?,
     bookmarked: Boolean,
-    onBack: () -> Unit,
     onBookmark: () -> Unit,
+    onRefresh: () -> Unit,
     onDownload: () -> Unit,
     playerContent: @Composable () -> Unit,
     onShowOverview: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().background(Color(0xFFF1EFF4))
-            .padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().background(Color(0xFFF1EFF4)),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            DetailRoundButton(Icons.Outlined.ArrowBack, onBack)
-            Spacer(Modifier.weight(1f))
-        }
-        // Player is permanently placed between the back/favorite actions and the poster.
         playerContent()
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top
+        Column(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                Modifier.width(104.dp).height(148.dp).clip(RoundedCornerShape(13.dp))
-                    .background(Color(0xFFE2DEE8))
-                    .border(1.dp, Color(0xFFE5EAF1), RoundedCornerShape(13.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.Top
             ) {
-                // The URL supplied by the active poster provider is authoritative.
-                DetailPhoto(target.posterUrl ?: detail?.posterUrl, Modifier.fillMaxSize())
+                Box(
+                    Modifier.width(104.dp).height(148.dp).clip(RoundedCornerShape(13.dp))
+                        .background(Color(0xFFE2DEE8))
+                        .border(1.dp, Color(0xFFE5EAF1), RoundedCornerShape(13.dp))
+                ) {
+                    DetailPhoto(target.posterUrl ?: detail?.posterUrl, Modifier.fillMaxSize())
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        detail?.title ?: target.title,
+                        color = Color(0xFF26364A),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val meta = listOfNotNull(
+                        detail?.year?.takeIf { it.isNotBlank() },
+                        if (target.mediaType == "tv") "剧集" else "电影",
+                        detail?.genres?.takeIf { it.isNotEmpty() }?.take(2)?.joinToString(" · ")
+                    ).joinToString(" · ")
+                    if (meta.isNotBlank()) {
+                        Text(meta, color = Color(0xFF737F90), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (detail?.overview?.isNotBlank() == true) {
+                        Text(
+                            detail.overview,
+                            Modifier.fillMaxWidth().clickable(onClick = onShowOverview),
+                            color = Color(0xFF55515B), fontSize = 12.sp, lineHeight = 18.sp,
+                            maxLines = 4, overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "查看全文", Modifier.clickable(onClick = onShowOverview),
+                            color = Color(0xFF347FD1), fontSize = 11.sp, fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
             }
-            Column(
-                Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Text(
-                    detail?.title ?: target.title,
-                    color = Color(0xFF26364A),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DetailActionPill(
+                    icon = if (bookmarked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                    label = if (bookmarked) "已收藏" else "收藏",
+                    modifier = Modifier.weight(1f),
+                    onClick = onBookmark
                 )
-                val meta = listOfNotNull(
-                    detail?.year?.takeIf { it.isNotBlank() },
-                    if (target.mediaType == "tv") "剧集" else "电影",
-                    detail?.genres?.takeIf { it.isNotEmpty() }?.take(2)?.joinToString(" · ")
-                ).joinToString(" · ")
-                if (meta.isNotBlank()) {
-                    Text(
-                        meta,
-                        color = Color(0xFF737F90),
-                        fontSize = 11.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (detail?.overview?.isNotBlank() == true) {
-                    Text(
-                        detail.overview,
-                        Modifier.fillMaxWidth().clickable(onClick = onShowOverview),
-                        color = Color(0xFF55515B),
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "查看全文",
-                        Modifier.clickable(onClick = onShowOverview),
-                        color = Color(0xFF347FD1),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                DetailActionPill(
+                    icon = Icons.Outlined.Refresh,
+                    label = "刷新",
+                    modifier = Modifier.weight(1f),
+                    onClick = onRefresh
+                )
+                DetailActionPill(
+                    icon = Icons.Outlined.FileDownload,
+                    label = "下载",
+                    modifier = Modifier.weight(1f),
+                    onClick = onDownload
+                )
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DetailActionPill(
-                icon = if (bookmarked) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
-                label = if (bookmarked) "已收藏" else "收藏",
-                modifier = Modifier.weight(1f),
-                onClick = onBookmark
-            )
-            DetailActionPill(
-                icon = Icons.Outlined.FileDownload,
-                label = "下载",
-                modifier = Modifier.weight(1f),
-                onClick = onDownload
-            )
         }
     }
 }
