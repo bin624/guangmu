@@ -53,6 +53,7 @@ internal fun MediaPlayerSurface(
     var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
+    var resolution by remember { mutableStateOf("等待视频信息") }
     var dragging by remember { mutableStateOf(false) }
 
     LaunchedEffect(player, controlsVisible, locked) {
@@ -65,6 +66,8 @@ internal fun MediaPlayerSurface(
         while (true) {
             if (!dragging) position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.takeIf { it > 0L } ?: 0L
+            val videoSize = player.videoSize
+            resolution = if (videoSize.width > 0 && videoSize.height > 0) "\${videoSize.width} × \${videoSize.height}" else "视频信息加载中"
             delay(500)
         }
     }
@@ -122,7 +125,7 @@ internal fun MediaPlayerSurface(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("$title  $episode", color = Color.White, fontSize = if (landscape) 17.sp else 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("1920 × 1080", color = Color(0xFFDDDDDD), fontSize = 11.sp)
+                        Text(resolution, color = Color(0xFFDDDDDD), fontSize = 11.sp)
                     }
                     if (landscape) {
                         PlayerTextControl("片头") { player.seekTo((player.currentPosition + 85_000L).coerceAtMost(player.duration.coerceAtLeast(0L))) }
