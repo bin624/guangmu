@@ -1,6 +1,7 @@
 package com.bin624.reeds
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.Canvas
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,15 +95,17 @@ fun ReedsApp() {
     val pageBackdrop = rememberLayerBackdrop()
     val hazeState = remember { HazeState() }
     val view = LocalView.current
+    val configuration = LocalConfiguration.current
+    val immersiveDetailPlayer = detailStack.isNotEmpty() && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     SideEffect {
         view.context.findActivity()?.let { activity ->
             val controller = WindowCompat.getInsetsController(activity.window, view)
-            controller.isAppearanceLightStatusBars = detailStack.isEmpty() && !liveFullscreen
-            controller.isAppearanceLightNavigationBars = detailStack.isEmpty() && !liveFullscreen
+            controller.isAppearanceLightStatusBars = detailStack.isEmpty() && !liveFullscreen && !immersiveDetailPlayer
+            controller.isAppearanceLightNavigationBars = detailStack.isEmpty() && !liveFullscreen && !immersiveDetailPlayer
             controller.systemBarsBehavior =
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            if (liveFullscreen) {
+            if (liveFullscreen || immersiveDetailPlayer) {
                 controller.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             } else {
                 controller.show(androidx.core.view.WindowInsetsCompat.Type.statusBars())
