@@ -694,8 +694,10 @@ fun MediaDetailScreen(
             }
         }
     }
-    LaunchedEffect(target, detail?.title, detail?.year, sourceReloadKey) {
-        val sourceTitle = detail?.title ?: target.title
+    LaunchedEffect(target, sourceReloadKey) {
+        // Start source lookup immediately from the tapped search result. Metadata lookup
+        // continues independently; don't cancel and restart all provider searches when it completes.
+        val sourceTitle = target.title.ifBlank { detail?.title.orEmpty() }
         if (sourceTitle.isBlank()) return@LaunchedEffect
         sourceLoading = true
         sourceLookup = null
@@ -705,7 +707,7 @@ fun MediaDetailScreen(
             SubscriptionSourceRepository.searchPlaybackFlow(
                 context.applicationContext,
                 sourceTitle,
-                detail?.year.orEmpty(),
+                "",
                 target.sourceSiteName
             ).collect { update ->
                 // Keep the tapped search provider at the front while accepting each
@@ -869,6 +871,7 @@ fun MediaDetailScreen(
         contentPadding = PaddingValues(bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
+        item { Spacer(Modifier.height(20.dp)) }
         item {
             DetailHero(
                 target = target, detail = detail, bookmarked = bookmarked,
