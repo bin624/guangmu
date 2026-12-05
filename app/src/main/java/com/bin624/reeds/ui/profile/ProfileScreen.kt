@@ -1,0 +1,1653 @@
+package com.bin624.reeds.ui.profile
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.Icon
+import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.AlertDialog
+import androidx.compose.material.TextButton
+import androidx.compose.material.TextField
+import androidx.compose.material.TextFieldDefaults
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import android.widget.Toast
+import java.io.File
+import com.bin624.reeds.ui.detail.clearMediaDetailCaches
+import com.bin624.reeds.ui.detail.clearMediaDetailHttpCache
+import com.bin624.reeds.ui.detail.clearMediaDetailImageCache
+import com.bin624.reeds.ui.home.clearHomeWeeklyCache
+import com.bin624.reeds.data.source.SubscriptionSourceRepository
+import com.bin624.reeds.data.source.SubscriptionSite
+import com.bin624.reeds.data.source.ResourceTestReport
+import com.bin624.reeds.data.source.Drive115Auth
+import com.bin624.reeds.data.source.DriveProviderDetector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val PageBg = Color(0xFFF1EFF4)
+private val Ink = Color(0xFF26364A)
+private val Muted = Color(0xFF8998AA)
+private val CardWhite = Color(0xF5FFFFFF)
+
+// Process-scoped so leaving Configuration Management cannot cancel an active resource test.
+private val ResourceValidationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+enum class ProfileDestination(val title: String) {
+    FAVORITES("我的收藏"), HISTORY("观影记录"), PLAYLISTS("我的片单"), DOWNLOADS("我的下载"), CONFIG_MANAGEMENT("配置管理"), SETTINGS("设置")
+}
+
+@Composable
+fun ProfileScreen(
+    modifier: Modifier = Modifier,
+    onOpenDestination: (ProfileDestination) -> Unit = {}
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().background(PageBg),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 150.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        item {
+            ProfileGroup("观影管理") {
+                ProfileRow("♡", "我的收藏", "按收藏影片的实际类型自动生成分类", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.FAVORITES) }
+                ProfileRow("↓", "我的下载", "查看下载任务、进度与本地影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DOWNLOADS) }
+                ProfileRow("▤", "观影记录", "自动整理浏览与播放过的影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.HISTORY) }
+            }
+        }
+        item {
+            ProfileGroup("应用与服务") {
+                ProfileRow("⚙", "配置管理", "管理媒体服务器与直播配置", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.CONFIG_MANAGEMENT) }
+                ProfileRow("☷", "设置", "缓存管理与应用信息", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.SETTINGS) }
+            }
+        }
+        item {
+            Text("光幕 · 发现值得看的每一部作品", Modifier.fillMaxWidth(), color = Color(0xFF9AA8B8), fontSize = 10.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+fun ProfileDestinationScreen(
+    destination: ProfileDestination,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var filter by rememberSaveable(destination.name) { mutableStateOf("全部") }
+    var creatingPlaylist by rememberSaveable { mutableStateOf(false) }
+    var playlistName by rememberSaveable { mutableStateOf("") }
+    val playlists = remember { mutableStateListOf<String>() }
+    var selectedPlaylist by rememberSaveable { mutableStateOf("") }
+    var cachePage by rememberSaveable { mutableStateOf(false) }
+    var cacheRefresh by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+
+    BackHandler(enabled = (destination == ProfileDestination.PLAYLISTS && selectedPlaylist.isNotEmpty()) || (destination == ProfileDestination.SETTINGS && cachePage)) {
+        if (destination == ProfileDestination.PLAYLISTS) selectedPlaylist = "" else cachePage = false
+    }
+
+    Column(modifier.fillMaxSize().background(PageBg)) {
+        if (destination != ProfileDestination.CONFIG_MANAGEMENT) {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.9f))
+                        .noRippleClickable { if (destination == ProfileDestination.SETTINGS && cachePage) cachePage = false else onBack() },
+                    contentAlignment = Alignment.Center
+                ) { Text("‹", color = Ink, fontSize = 27.sp) }
+                Spacer(Modifier.width(12.dp))
+                Text(if (destination == ProfileDestination.SETTINGS && cachePage) "缓存管理" else if (selectedPlaylist.isNotEmpty() && destination == ProfileDestination.PLAYLISTS) selectedPlaylist else destination.title,
+                    color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                if (destination == ProfileDestination.PLAYLISTS && selectedPlaylist.isEmpty()) {
+                    Text("＋ 新建", color = Color(0xFF347FD1), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White)
+                            .noRippleClickable { creatingPlaylist = !creatingPlaylist }.padding(horizontal = 13.dp, vertical = 8.dp))
+                }
+            }
+        }
+        when (destination) {
+            ProfileDestination.FAVORITES -> {
+                MediaLibraryCollection(prefix = "favorite_", emptyTitle = "还没有收藏内容", emptySubtitle = "在影片详情中点按收藏，影片会自动归类到这里", filter = filter, onFilter = { filter = it })
+            }
+            ProfileDestination.DOWNLOADS -> {
+                DownloadsDestinationScreen(Modifier.fillMaxSize())
+            }
+            ProfileDestination.HISTORY -> {
+                MediaLibraryCollection(prefix = "history_", emptyTitle = "还没有观影记录", emptySubtitle = "打开影片详情后，系统会自动记录到这里", filter = filter, onFilter = { filter = it })
+            }
+            ProfileDestination.PLAYLISTS -> {
+                if (selectedPlaylist.isNotEmpty()) {
+                    EmptyCollection("片单还是空的", "把喜欢的电影和剧集加入「$selectedPlaylist」", "返回片单列表") { selectedPlaylist = "" }
+                } else {
+                    if (creatingPlaylist) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(18.dp))
+                            .background(Color.White).padding(14.dp)) {
+                            Text("创建新片单", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(10.dp))
+                            TextField(
+                                value = playlistName, onValueChange = { playlistName = it },
+                                modifier = Modifier.fillMaxWidth(), placeholder = { Text("例如：周末必看电影") }, singleLine = true,
+                                colors = TextFieldDefaults.textFieldColors(
+                                    backgroundColor = Color(0xFFF1F5FA), focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent, cursorColor = Color(0xFF347FD1)
+                                )
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                Text("取消", color = Muted, modifier = Modifier.clickable { creatingPlaylist = false }.padding(10.dp))
+                                Text("创建片单", color = Color.White, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF347FD1))
+                                        .clickable {
+                                            val name = playlistName.trim()
+                                            if (name.isNotEmpty() && name !in playlists) playlists.add(name)
+                                            playlistName = ""; creatingPlaylist = false
+                                        }.padding(horizontal = 15.dp, vertical = 9.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    if (playlists.isEmpty()) {
+                        EmptyCollection("还没有创建片单", "创建主题片单，把喜欢的电影和剧集整理在一起", "创建第一个片单") { creatingPlaylist = true }
+                    } else {
+                        LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                            items(playlists) { name ->
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(17.dp))
+                                    .background(Color.White).clickable { selectedPlaylist = name }.padding(15.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE7F0FC)), contentAlignment = Alignment.Center) {
+                                        Text("▧", color = Color(0xFF5D91CF), fontSize = 22.sp)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text("0 部作品", color = Muted, fontSize = 11.sp)
+                                    }
+                                    Text("›", color = Muted, fontSize = 24.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ProfileDestination.CONFIG_MANAGEMENT -> {
+                ResourceConfigManagerScreen(onBack = onBack)
+            }
+            ProfileDestination.SETTINGS -> {
+                if (cachePage) {
+                    val cacheRows = remember(context, cacheRefresh) { buildCacheRows(context) }
+                    val totalCacheBytes = cacheRows.sumOf { it.bytes }
+                    LazyColumn(contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                        item {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp)) {
+                                Text("缓存总量", color = Muted, fontSize = 12.sp)
+                                Text(formatCacheSize(totalCacheBytes), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Text("仅清理缓存文件，不会删除收藏、观影记录或订阅配置。", color = Muted, fontSize = 11.sp)
+                                Spacer(Modifier.height(12.dp))
+                                Text("全部清理", Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF347FD1)).clickable {
+                                    val bytes = clearAllAppCaches(context)
+                                    cacheRefresh++
+                                    Toast.makeText(context, "已清理 " + formatCacheSize(bytes), Toast.LENGTH_SHORT).show()
+                                }.padding(vertical = 11.dp), color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        items(cacheRows, key = { it.id }) { row ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(row.title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(row.description, color = Muted, fontSize = 10.sp)
+                                    Text(formatCacheSize(row.bytes), color = Color(0xFF347FD1), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                                }
+                                Text("清理", Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFEAF1FA)).clickable {
+                                    val bytes = clearOneAppCache(context, row.id)
+                                    cacheRefresh++
+                                    Toast.makeText(context, "已清理 " + formatCacheSize(bytes), Toast.LENGTH_SHORT).show()
+                                }.padding(horizontal = 13.dp, vertical = 8.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
+                            }
+                        }
+                    }
+                } else LazyColumn(contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                    item {
+                        SettingsGroup("通用") {
+                            SettingInfo("清理缓存", "查看缓存占用，单项或全部清理") { cachePage = true }
+                            SettingInfo("隐私政策", "了解本地数据与隐私说明") { }
+                            SettingInfo("用户反馈", "反馈使用问题与建议") { }
+                        }
+                    }
+                    item {
+                        SettingsGroup("关于") {
+                            SettingInfo("光幕版本", "1.0.0") { }
+                            SettingInfo("应用介绍", "发现值得看的每一部作品") { }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun directoryBytes(file: File): Long {
+    if (!file.exists()) return 0L
+    if (file.isFile) return file.length()
+    return file.listFiles()?.sumOf { directoryBytes(it) } ?: 0L
+}
+
+private data class CacheRow(val id: String, val title: String, val description: String, val bytes: Long)
+
+private fun formatCacheSize(bytes: Long): String = String.format(java.util.Locale.getDefault(), "%.1f MB", bytes / (1024f * 1024f))
+
+private fun buildCacheRows(context: android.content.Context): List<CacheRow> {
+    val prefsFile = File(context.applicationInfo.dataDir, "shared_prefs/tmdb_weekly_cache.xml")
+    val managed = setOf("tmdb_detail_http", "tmdb_detail_images")
+    val otherBytes = context.cacheDir.listFiles().orEmpty().filter { it.name !in managed }.sumOf(::directoryBytes) +
+        (context.externalCacheDir?.let(::directoryBytes) ?: 0L)
+    return listOf(
+        CacheRow("detail_http", "影视详情网络缓存", "TMDB 详情接口响应数据", directoryBytes(File(context.cacheDir, "tmdb_detail_http"))),
+        CacheRow("detail_images", "影视图片缓存", "海报、背景图及演职人员图片", directoryBytes(File(context.cacheDir, "tmdb_detail_images"))),
+        CacheRow("home_weekly", "首页榜单缓存", "首页热门榜单的本地数据", if (prefsFile.exists()) prefsFile.length() else 0L),
+        CacheRow("other", "临时文件缓存", "应用运行产生的其他临时文件及外部缓存", otherBytes)
+    )
+}
+
+private fun clearOneAppCache(context: android.content.Context, id: String): Long {
+    val http = File(context.cacheDir, "tmdb_detail_http")
+    val images = File(context.cacheDir, "tmdb_detail_images")
+    val prefsFile = File(context.applicationInfo.dataDir, "shared_prefs/tmdb_weekly_cache.xml")
+    val bytes = when (id) {
+        "detail_http" -> directoryBytes(http).also { clearMediaDetailHttpCache(); http.deleteRecursively() }
+        "detail_images" -> directoryBytes(images).also { clearMediaDetailImageCache(); images.deleteRecursively() }
+        "home_weekly" -> (if (prefsFile.exists()) prefsFile.length() else 0L).also { clearHomeWeeklyCache(context) }
+        "other" -> {
+            var total = 0L
+            context.cacheDir.listFiles().orEmpty().filter { it.name !in setOf("tmdb_detail_http", "tmdb_detail_images") }.forEach {
+                total += directoryBytes(it); it.deleteRecursively()
+            }
+            context.externalCacheDir?.listFiles().orEmpty().forEach { total += directoryBytes(it); it.deleteRecursively() }
+            total
+        }
+        else -> 0L
+    }
+    return bytes
+}
+
+private fun clearAllAppCaches(context: android.content.Context): Long {
+    val total = buildCacheRows(context).sumOf { it.bytes }
+    clearMediaDetailCaches()
+    clearHomeWeeklyCache(context)
+    context.cacheDir.listFiles().orEmpty().forEach { it.deleteRecursively() }
+    context.externalCacheDir?.listFiles().orEmpty().forEach { it.deleteRecursively() }
+    return total
+}
+
+private data class ProfileMediaItem(
+    val preferenceKey: String,
+    val id: String,
+    val mediaType: String,
+    val title: String,
+    val poster: String,
+    val year: String,
+    val genres: List<String>,
+    val updatedAt: Long,
+    val episode: String = "",
+    val playbackPosition: Long = 0L,
+    val playbackDuration: Long = 0L
+)
+
+@Composable
+private fun MediaLibraryCollection(
+    prefix: String,
+    emptyTitle: String,
+    emptySubtitle: String,
+    filter: String,
+    onFilter: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences("media_library", android.content.Context.MODE_PRIVATE)
+    }
+    var entries by remember(prefix) {
+        mutableStateOf(
+            preferences.all.entries.filter { it.key.startsWith(prefix) }
+                .mapNotNull { (key, value) ->
+                    val json = value as? String ?: return@mapNotNull null
+                    runCatching {
+                        val item = org.json.JSONObject(json)
+                        ProfileMediaItem(
+                            preferenceKey = key,
+                            id = item.optString("id"),
+                        mediaType = item.optString("mediaType"),
+                        title = item.optString("title"),
+                        poster = item.optString("poster"),
+                        year = item.optString("year"),
+                        genres = item.optJSONArray("genres")?.let { array ->
+                            (0 until array.length()).map { index -> array.optString(index) }.filter { it.isNotBlank() }
+                        }.orEmpty(),
+                        updatedAt = item.optLong("updatedAt"),
+                        episode = item.optString("episode"),
+                        playbackPosition = item.optLong("playbackPosition"),
+                        playbackDuration = item.optLong("playbackDuration")
+                        )
+                    }.getOrNull()?.takeIf { it.title.isNotBlank() }
+                }.sortedByDescending { it.updatedAt }
+        )
+    }
+    fun mediaCategory(item: ProfileMediaItem): String {
+        val genreText = item.genres.joinToString(" ")
+        return when {
+            genreText.contains("动画") || genreText.contains("动漫") -> "动漫"
+            genreText.contains("综艺") || genreText.contains("真人秀") || genreText.contains("脱口秀") -> "综艺"
+            item.mediaType == "movie" -> "电影"
+            item.mediaType == "tv" -> "剧集"
+            genreText.contains("电视剧") || genreText.contains("连续剧") -> "剧集"
+            else -> "电影"
+        }
+    }
+    val typeLabels = listOf("电影", "剧集", "综艺", "动漫").filter { category -> entries.any { mediaCategory(it) == category } }
+    val categories = listOf("全部") + typeLabels
+    Column(Modifier.fillMaxSize()) {
+        if (entries.isNotEmpty()) {
+            FilterChips(categories, filter.takeIf { it in categories } ?: "全部", onFilter)
+            val visible = entries.filter {
+                filter == "全部" ||
+                    mediaCategory(it) == filter
+            }
+            LazyColumn(
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(visible, key = { it.mediaType + "_" + it.id }) { item ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+                            .background(Color.White).border(1.dp, Color(0xFFE8EEF5), RoundedCornerShape(17.dp))
+                            .padding(13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FC)), contentAlignment = Alignment.Center) {
+                            Text(when (mediaCategory(item)) { "电影" -> "影"; "剧集" -> "剧"; "综艺" -> "综"; else -> "漫" }, color = Color(0xFF347FD1), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(item.title, color = Color(0xFF26364A), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOf(mediaCategory(item), item.year, item.episode).filter { it.isNotBlank() }.joinToString(" · "),
+                                color = Color(0xFF8998AA), fontSize = 11.sp)
+                            if (prefix == "history_" && item.playbackDuration > 0L) {
+                                val progress = (item.playbackPosition.toFloat() / item.playbackDuration.toFloat()).coerceIn(0f, 1f)
+                                androidx.compose.material.LinearProgressIndicator(
+                                    progress = progress,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp).height(4.dp).clip(RoundedCornerShape(8.dp)),
+                                    color = Color(0xFF347FD1), backgroundColor = Color(0xFFE8EDF4)
+                                )
+                                Text(
+                                    "已观看 ${(progress * 100).toInt()}% · ${item.playbackPosition / 60_000} 分钟",
+                                    color = Color(0xFF8998AA), fontSize = 10.sp
+                                )
+                            }
+                        }
+                        Text(
+                            if (prefix == "favorite_") "取消收藏" else "删除",
+                            color = Color(0xFFB66D78),
+                            fontSize = 11.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                                .background(Color(0xFFFFF1F2))
+                                .noRippleClickable {
+                                    preferences.edit().remove(item.preferenceKey).apply()
+                                    if (prefix == "favorite_") {
+                                        context.getSharedPreferences("media_detail_bookmarks", android.content.Context.MODE_PRIVATE)
+                                            .edit().remove(item.mediaType + "-" + item.id).apply()
+                                    }
+                                    entries = entries.filterNot { it.preferenceKey == item.preferenceKey }
+                                }
+                                .padding(horizontal = 11.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            EmptyCollection(emptyTitle, emptySubtitle, "返回", {})
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color.White)
+        .border(1.dp, Color.White, RoundedCornerShape(19.dp)).padding(horizontal = 15.dp, vertical = 13.dp)) {
+        Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(7.dp))
+        content()
+    }
+}
+
+@Composable
+private fun SettingInfo(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).noRippleClickable(onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = Muted, fontSize = 11.sp)
+        }
+        Text("›", color = Muted, fontSize = 21.sp)
+    }
+}
+
+@Composable
+private fun ProfileGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(CardWhite)
+        .border(1.dp, Color.White, RoundedCornerShape(21.dp)).padding(horizontal = 15.dp, vertical = 15.dp)) {
+        Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        content()
+    }
+}
+
+@Composable
+private fun FilterChips(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        items(options) { option ->
+            Text(option, color = if (selected == option) Color.White else Color(0xFF6F8095), fontSize = 11.sp,
+                modifier = Modifier.clip(RoundedCornerShape(18.dp))
+                    .background(if (selected == option) Color(0xFF347FD1) else Color.White)
+                    .clickable { onSelect(option) }.padding(horizontal = 12.dp, vertical = 9.dp))
+        }
+    }
+}
+
+@Composable
+private fun ConfigTab(
+    title: String,
+    icon: ImageVector,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val activeColor = Color(0xFF4D6396)
+    Row(
+        modifier.height(44.dp).clip(RoundedCornerShape(18.dp))
+            .background(if (selected) activeColor else Color(0xFFFAF9FC))
+            .noRippleClickable(onClick)
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) Color.White else Color(0xFF50515A),
+            modifier = Modifier.size(21.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            title,
+            color = if (selected) Color.White else Color(0xFF50515A),
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun ConfigEmptyState() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+            modifier = Modifier.offset(y = 5.dp)
+        ) {
+            Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val r = size.minDimension * 0.34f
+                    val d = size.minDimension * 0.31f
+                    val c = size.minDimension
+                    val color = Color(0xFFDCE5FF)
+                    drawCircle(color, r, androidx.compose.ui.geometry.Offset(c * 0.35f, c * 0.35f))
+                    drawCircle(color, r, androidx.compose.ui.geometry.Offset(c * 0.65f, c * 0.35f))
+                    drawCircle(color, r, androidx.compose.ui.geometry.Offset(c * 0.35f, c * 0.65f))
+                    drawCircle(color, r, androidx.compose.ui.geometry.Offset(c * 0.65f, c * 0.65f))
+                }
+                Icon(
+                    imageVector = Icons.Outlined.InsertDriveFile,
+                    contentDescription = null,
+                    tint = Color(0xFF304C7C),
+                    modifier = Modifier.size(55.dp).offset(x = (-1).dp, y = (-1).dp)
+                )
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = null,
+                    tint = Color(0xFF304C7C),
+                    modifier = Modifier.size(19.dp).align(Alignment.BottomEnd).offset(x = (-16).dp, y = (-18).dp)
+                )
+            }
+            Text("暂无订阅", color = Color(0xFF4A4A52), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+private fun EmptyCollection(title: String, subtitle: String, action: String, onAction: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        Box(Modifier.size(92.dp).clip(CircleShape).background(Color(0xFFE7F0FC)), contentAlignment = Alignment.Center) {
+            Text("▧", color = Color(0xFF8CA9CA), fontSize = 38.sp)
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(7.dp))
+        Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
+        if (action != "返回") Text(action, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF347FD1))
+                .noRippleClickable(onAction).padding(horizontal = 20.dp, vertical = 10.dp))
+    }
+}
+
+@Composable
+private fun StatItem(value: String, label: String, accent: Color, onClick: () -> Unit) {
+    Column(Modifier.width(76.dp).clip(RoundedCornerShape(13.dp)).noRippleClickable(onClick).padding(vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = Muted, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun ProfileRow(icon: String, title: String, subtitle: String, accent: Color, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+            Text(icon, color = accent, fontSize = 19.sp, fontWeight = FontWeight.Medium)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(3.dp))
+            Text(subtitle, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("›", color = Color(0xFFB0ABB5), fontSize = 23.sp, fontWeight = FontWeight.Light)
+    }
+}
+
+
+@Composable
+private fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    return this.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+}
+
+
+private data class ManagedResource(
+    val id: Long,
+    val type: String,
+    val name: String,
+    val address: String,
+    val remark: String,
+    val account: String = "",
+    val secret: String = "",
+    val format: String = "",
+    val driveProviders: List<String> = emptyList(),
+    val driveStatuses: Map<String, String> = emptyMap(),
+    val enabled: Boolean = true
+)
+
+private val DriveProviders = listOf("115 网盘", "百度网盘", "阿里云盘", "夸克网盘", "123 云盘", "移动云盘", "天翼云盘", "UC 网盘")
+
+private val ResourceGroups = listOf(
+    "CMS 资源站" to listOf("影视资源采集站"),
+    "电视直播" to listOf("直播源")
+)
+
+private val ResourceTypes = listOf("影视资源采集站", "直播源")
+
+@Composable
+private fun ResourceConfigManagerScreen(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val preferences = remember(context) {
+        context.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
+    }
+    val resources = remember { mutableStateListOf<ManagedResource>() }
+    var page by rememberSaveable { mutableStateOf("list") }
+    var selectedTab by rememberSaveable { mutableStateOf("订阅") }
+    var showConfigDialog by rememberSaveable { mutableStateOf(false) }
+    var dialogName by rememberSaveable { mutableStateOf("") }
+    var dialogAddress by rememberSaveable { mutableStateOf("") }
+    var tmdbEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("tmdb_enabled", false)) }
+    var doubanEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("douban_enabled", true)) }
+    var doubanCustomBase by rememberSaveable { mutableStateOf(preferences.getString("douban_custom_base", "").orEmpty()) }
+    var posterEditingSource by rememberSaveable { mutableStateOf("豆瓣") }
+    var tmdbCustomBase by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_base", "").orEmpty()) }
+    var tmdbCustomKey by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_key", "").orEmpty()) }
+    var type by rememberSaveable { mutableStateOf("Emby") }
+    var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var name by rememberSaveable { mutableStateOf("") }
+    var address by rememberSaveable { mutableStateOf("") }
+    var account by rememberSaveable { mutableStateOf("") }
+    var secret by rememberSaveable { mutableStateOf("") }
+    var remark by rememberSaveable { mutableStateOf("") }
+    var selectedDriveId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var sourceNodes by remember { mutableStateOf<List<SubscriptionSite>>(emptyList()) }
+    var nodesLoading by remember { mutableStateOf(false) }
+    var nodesError by remember { mutableStateOf("") }
+    var selectedNode by remember { mutableStateOf<SubscriptionSite?>(null) }
+    var testingResourceId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var testRunning by remember { mutableStateOf(false) }
+    var pendingDeleteResource by remember { mutableStateOf<ManagedResource?>(null) }
+    var is115LoggedIn by remember { mutableStateOf(Drive115Auth.hasValidSession(context)) }
+    val drivePreferences = remember(context) { context.getSharedPreferences("guangmu_drive_secure", android.content.Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            val array = org.json.JSONArray()
+            resources.filter { it.type == if (selectedTab == "直播") "直播源" else "影视资源采集站" }.forEach { item ->
+                array.put(org.json.JSONObject().apply {
+                    put("id", item.id); put("type", item.type); put("name", item.name)
+                    put("address", item.address); put("remark", item.remark); put("account", item.account)
+                    put("secret", item.secret); put("format", item.format)
+                    put("driveProviders", org.json.JSONArray(item.driveProviders))
+                    put("driveStatuses", org.json.JSONObject().apply { item.driveStatuses.forEach { (key, value) -> put(key, value) } })
+                    put("enabled", item.enabled)
+                })
+            }
+            context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(array.toString(2)) }
+                ?: error("无法写入导出文件")
+            Toast.makeText(context, "导出成功：${array.length()} 条", Toast.LENGTH_SHORT).show()
+        }.onFailure { Toast.makeText(context, "导出失败：${it.message}", Toast.LENGTH_LONG).show() }
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val raw = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                ?: error("无法读取导入文件")
+            val root = org.json.JSONTokener(raw).nextValue()
+            val array = when (root) {
+                is org.json.JSONArray -> root
+                is org.json.JSONObject -> root.optJSONArray("items") ?: root.optJSONArray("resources") ?: error("文件中没有配置列表")
+                else -> error("不支持的配置文件格式")
+            }
+            val expectedType = if (selectedTab == "直播") "直播源" else "影视资源采集站"
+            var added = 0
+            var skipped = 0
+            for (i in 0 until array.length()) {
+                val item = array.optJSONObject(i) ?: continue
+                val importedType = item.optString("type").ifBlank { expectedType }
+                if (importedType != expectedType) { skipped++; continue }
+                val itemAddress = item.optString("address").trim()
+                val itemName = item.optString("name").trim()
+                if (itemAddress.isBlank() || itemName.isBlank()) { skipped++; continue }
+                if (resources.any { it.type == expectedType && it.address.trim().equals(itemAddress, true) }) { skipped++; continue }
+                var id = item.optLong("id", System.currentTimeMillis() + i)
+                if (id <= 0 || resources.any { it.id == id }) id = System.currentTimeMillis() + i
+                val providers = item.optJSONArray("driveProviders") ?: org.json.JSONArray()
+                val statuses = item.optJSONObject("driveStatuses") ?: org.json.JSONObject()
+                resources.add(ManagedResource(
+                    id, expectedType, itemName, itemAddress, item.optString("remark"),
+                    item.optString("account"), item.optString("secret"), item.optString("format"),
+                    (0 until providers.length()).map { providers.optString(it) }.filter { it in DriveProviders },
+                    DriveProviders.mapNotNull { provider -> statuses.optString(provider).takeIf { it.isNotBlank() }?.let { provider to it } }.toMap(),
+                    item.optBoolean("enabled", true)
+                ))
+                added++
+            }
+            persistResources(preferences, resources)
+            Toast.makeText(context, "导入完成：新增 $added 条，跳过 $skipped 条", Toast.LENGTH_LONG).show()
+        }.onFailure { Toast.makeText(context, "导入失败：${it.message}", Toast.LENGTH_LONG).show() }
+    }
+
+    LaunchedEffect(Unit) {
+        if (tmdbEnabled && doubanEnabled) {
+            tmdbEnabled = false
+            preferences.edit().putBoolean("tmdb_enabled", false).apply()
+        } else if (!tmdbEnabled && !doubanEnabled) {
+            doubanEnabled = true
+            preferences.edit().putBoolean("douban_enabled", true).apply()
+        }
+    }
+
+    fun startTmdbConfigTest(baseUrl: String, apiKey: String) {
+        if (testRunning) return
+        testRunning = true
+        Toast.makeText(context, "TMDB 配置检测中", Toast.LENGTH_SHORT).show()
+        ResourceValidationScope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    val base = baseUrl.trim().trimEnd('/').ifBlank { "https://api.ayougm.cn" }
+                    val path = if (base.endsWith("/3")) "/trending/all/week" else "/3/trending/all/week"
+                    val query = buildString {
+                        append("?language=zh-CN")
+                        if (apiKey.isNotBlank()) append("&api_key=").append(java.net.URLEncoder.encode(apiKey.trim(), "UTF-8"))
+                    }
+                    val connection = java.net.URL(base + path + query).openConnection() as java.net.HttpURLConnection
+                    connection.connectTimeout = 10000
+                    connection.readTimeout = 10000
+                    connection.instanceFollowRedirects = true
+                    try {
+                        connection.connect()
+                        if (connection.responseCode !in 200..299) false
+                        else {
+                            val body = connection.inputStream.bufferedReader().use { it.readText() }
+                            runCatching { org.json.JSONObject(body).optJSONArray("results")?.length() ?: 0 }.getOrDefault(0) > 0
+                        }
+                    } finally { connection.disconnect() }
+                }
+            }.getOrDefault(false)
+            testRunning = false
+            Toast.makeText(context.applicationContext, if (ok) "TMDB 配置检测成功" else "TMDB 配置检测失败，请检查地址和 Key", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun startLiveTest(resource: ManagedResource) {
+        if (testRunning) return
+        testRunning = true
+        testingResourceId = resource.id
+        Toast.makeText(context, "有效性测试中", Toast.LENGTH_SHORT).show()
+        ResourceValidationScope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    val connection = java.net.URL(resource.address).openConnection() as java.net.HttpURLConnection
+                    connection.connectTimeout = 7000
+                    connection.readTimeout = 7000
+                    connection.instanceFollowRedirects = true
+                    try {
+                        connection.connect()
+                        if (connection.responseCode !in 200..299) false
+                        else {
+                            val body = connection.inputStream.bufferedReader().use { it.readText().take(256 * 1024) }
+                            body.contains("#EXTM3U", true) ||
+                                body.contains("#EXTINF", true) ||
+                                body.lineSequence().any {
+                                    val line = it.trim()
+                                    line.startsWith("http://", true) || line.startsWith("https://", true)
+                                }
+                        }
+                    } finally { connection.disconnect() }
+                }
+            }.getOrDefault(false)
+            testRunning = false
+            Toast.makeText(context.applicationContext, if (ok) "连接成功" else "连接失败", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun startResourceTest(resourceId: Long, title: String) {
+        if (testRunning) return
+        testingResourceId = resourceId
+        testRunning = true
+        Toast.makeText(context, "有效性测试中", Toast.LENGTH_SHORT).show()
+        ResourceValidationScope.launch {
+            val report = runCatching {
+                SubscriptionSourceRepository.testResource(context.applicationContext, resourceId, title)
+            }.getOrElse {
+                ResourceTestReport("资源站", false, false, false, it.message ?: "测试失败")
+            }
+            testRunning = false
+            val resultText = when {
+                !report.connected -> "连接失败"
+                !report.searched -> "连接成功，未搜索到测试影片"
+                !report.playbackLinkFound -> "连接成功，未提取到播放链接"
+                else -> "连接成功，播放链接有效"
+            }
+            Toast.makeText(context.applicationContext, resultText, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val raw = preferences.getString("items", "[]") ?: "[]"
+        runCatching {
+            val array = org.json.JSONArray(raw)
+            for (i in 0 until array.length()) {
+                val item = array.getJSONObject(i)
+                val savedType = item.optString("type")
+                if (savedType in ResourceTypes) {
+                    resources.add(
+                        ManagedResource(
+                            item.optLong("id"),
+                            savedType,
+                            item.optString("name"),
+                            if (item.optString("name") == "量子资源网" || item.optString("address").contains("lzzyapi.com", true)) "https://api.ukuapi88.com/api.php/provide/vod/?ac=list" else item.optString("address"),
+                            item.optString("remark"),
+                            item.optString("account"),
+                            item.optString("secret"),
+                            item.optString("format"),
+                            (item.optJSONArray("driveProviders") ?: org.json.JSONArray()).let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in DriveProviders } },
+                            item.optJSONObject("driveStatuses")?.let { obj -> DriveProviders.mapNotNull { p -> obj.optString(p).takeIf { it.isNotBlank() }?.let { p to it } }.toMap() } ?: emptyMap(),
+                            item.optBoolean("enabled", true)
+                        )
+                    )
+                }
+            }
+            persistResources(preferences, resources)
+        }
+    }
+
+    fun persist() = persistResources(preferences, resources)
+
+    fun openTabDialog(tab: String) {
+        selectedTab = tab
+        dialogName = ""
+        dialogAddress = ""
+        showConfigDialog = true
+    }
+
+    fun resetEditor(resourceType: String, existing: ManagedResource? = null) {
+        type = resourceType
+        editingId = existing?.id
+        name = existing?.name.orEmpty()
+        address = existing?.address.orEmpty()
+        account = existing?.account.orEmpty()
+        secret = existing?.secret.orEmpty()
+        remark = existing?.remark.orEmpty()
+        page = "editor"
+    }
+
+    BackHandler(enabled = page != "list" || showConfigDialog) {
+        if (showConfigDialog) showConfigDialog = false
+        else page = when (page) { "editor", "poster_editor" -> "list"; "node_config" -> "nodes"; "nodes" -> "list"; else -> "list" }
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFFF0EFF5)).statusBarsPadding()) {
+        if (page == "list") {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape)
+                        .background(Color.White).noRippleClickable(onBack),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color(0xFF202027), modifier = Modifier.size(21.dp)) }
+                Spacer(Modifier.width(10.dp))
+                Text("配置管理", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                if (selectedTab == "订阅" || selectedTab == "直播") {
+                    Text("导入", Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)
+                        .noRippleClickable { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
+                        .padding(horizontal = 11.dp, vertical = 9.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("导出", Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)
+                        .noRippleClickable { exportLauncher.launch(if (selectedTab == "直播") "光幕-直播源.json" else "光幕-订阅源.json") }
+                        .padding(horizontal = 11.dp, vertical = 9.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape)
+                            .background(Color.White).noRippleClickable { openTabDialog(selectedTab) },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Outlined.Add, contentDescription = "添加", tint = Ink, modifier = Modifier.size(23.dp)) }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                ConfigTab("订阅", Icons.Outlined.PlayCircleOutline, selectedTab == "订阅", Modifier.weight(1f)) { selectedTab = "订阅" }
+                ConfigTab("海报", Icons.Outlined.Movie, selectedTab == "海报", Modifier.weight(1f)) { selectedTab = "海报" }
+                ConfigTab("直播", Icons.Outlined.Radio, selectedTab == "直播", Modifier.weight(1f)) { selectedTab = "直播" }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier.size(46.dp).shadow(6.dp, CircleShape).clip(CircleShape)
+                        .background(Color.White).noRippleClickable {
+                            page = when (page) { "editor", "poster_editor" -> "list"; "node_config" -> "nodes"; "nodes" -> "list"; else -> "list" }
+                        },
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color(0xFF202027), modifier = Modifier.size(23.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    when (page) {
+                        "categories" -> "配置管理"
+                        "editor" -> if (editingId == null) "添加$type" else "编辑$type"
+                        "nodes" -> resources.firstOrNull { it.id == selectedDriveId }?.name?.plus(" · 节点列表") ?: "节点列表"
+                        "node_config" -> selectedNode?.name?.plus(" · 节点配置") ?: "节点配置"
+                        "poster_editor" -> "编辑${posterEditingSource}设置"
+                        else -> "配置管理"
+                    },
+                    color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        when (page) {
+            "categories" -> { page = "list" }
+
+            "poster_editor" -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 45.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(15.dp)) {
+                            Text(if (posterEditingSource == "TMDB") "TMDB 数据源" else "豆瓣周榜数据源", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(10.dp))
+                            if (posterEditingSource == "TMDB") {
+                                Text("默认使用光幕内置 TMDB 服务；填写自定义地址后优先使用自定义服务。", color = Muted, fontSize = 11.sp)
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput("API / 中转地址", tmdbCustomBase, { tmdbCustomBase = it }, "例如：https://api.example.com/3")
+                                Spacer(Modifier.height(9.dp))
+                                ConfigInput("API Key", tmdbCustomKey, { tmdbCustomKey = it }, "填写自定义 TMDB Key")
+                            } else {
+                                Text("默认使用 60s 豆瓣周榜接口。若当前网络无法访问，可填写可访问的 60s API 兼容服务地址。", color = Muted, fontSize = 11.sp, lineHeight = 17.sp)
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput("豆瓣 API 地址（选填）", doubanCustomBase, { doubanCustomBase = it }, "默认：https://60s.viki.moe")
+                            }
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("取消", Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(Color.White).noRippleClickable { page = "list" }.padding(vertical = 13.dp), color = Muted, textAlign = TextAlign.Center)
+                            Text("保存设置", Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(Color(0xFF347FD1)).noRippleClickable {
+                                preferences.edit().putString("tmdb_custom_base", tmdbCustomBase.trim()).putString("tmdb_custom_key", tmdbCustomKey.trim())
+                                    .putString("douban_custom_base", doubanCustomBase.trim()).apply()
+                                page = "list"
+                                if (posterEditingSource == "TMDB") startTmdbConfigTest(tmdbCustomBase, tmdbCustomKey)
+                                else Toast.makeText(context, "海报数据源设置已保存", Toast.LENGTH_SHORT).show()
+                            }.padding(vertical = 13.dp), color = Color.White, textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+            }
+
+            "editor" -> {
+                val isSimpleSource = type == "直播源"
+                val hasCredentials = type in listOf("Emby", "飞牛影视", "Jellyfin")
+                val addressLabel = when (type) {
+                    "直播源" -> "直播源地址"
+                    "Emby", "飞牛影视", "Jellyfin" -> "服务器地址"
+                    "影视资源采集站" -> "接口地址"
+                    else -> "连接地址"
+                }
+                val addressHint = when (type) {
+                    "直播源" -> "支持 M3U / TXT 直播列表地址"
+                    "Emby" -> "例如：https://emby.example.com"
+                    "飞牛影视" -> "填写飞牛影视服务地址"
+                    "Jellyfin" -> "例如：http://192.168.1.10:8096"
+                    else -> "填写资源站或采集接口地址"
+                }
+                val showRemark = !isSimpleSource && type != "Emby"
+
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 45.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
+                                .background(Color.White).border(1.dp, Color.White, RoundedCornerShape(19.dp))
+                                .padding(15.dp)
+                        ) {
+                            Text("基本信息", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(12.dp))
+                            ConfigInput("名称", name, { name = it }, "填写便于识别的名称")
+                            Spacer(Modifier.height(10.dp))
+                            ConfigInput(addressLabel, address, { address = it }, addressHint, singleLine = false)
+                            if (hasCredentials) {
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput(
+                                    if (type == "影视资源采集站") "网站账号（选填）" else "登录用户名",
+                                    account, { account = it }, "填写账号"
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput(
+                                    if (type == "影视资源采集站") "网站密码（选填）" else "登录密码",
+                                    secret, { secret = it }, "填写密码",
+                                    password = true
+                                )
+                            }
+                            if (showRemark) {
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput("备注（选填）", remark, { remark = it }, "填写补充说明")
+                            }
+                        }
+                    }
+                    if (type == "影视资源采集站") {
+                        item {
+                            Text(
+                                "只需填写名称和站点链接。系统会自动识别 MacCMS 采集接口，并使用 JSON 搜索与播放数据。",
+                                color = Muted, fontSize = 11.sp, lineHeight = 17.sp,
+                                modifier = Modifier.padding(horizontal = 3.dp)
+                            )
+                        }
+                    }
+                    if (type == "直播源") {
+                        item {
+                            Text(
+                                "添加后直播页会读取频道列表。支持常见 M3U 与 TXT 格式；实际能否播放取决于源地址和频道流是否有效。",
+                                color = Muted, fontSize = 11.sp, lineHeight = 17.sp,
+                                modifier = Modifier.padding(horizontal = 3.dp)
+                            )
+                        }
+                    }
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                "取消",
+                                color = Muted,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
+                                    .background(Color.White).noRippleClickable { page = "list"; editingId = null }
+                                    .padding(vertical = 13.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                "保存配置",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
+                                    .background(Color(0xFF347FD1))
+                                    .noRippleClickable {
+                                        if (name.isNotBlank() && address.isNotBlank()) {
+                                            val item = ManagedResource(
+                                                editingId ?: System.currentTimeMillis(),
+                                                type,
+                                                name.trim(),
+                                                address.trim(),
+                                                remark.trim(),
+                                                account.trim(),
+                                                secret.trim(),
+                                                resources.firstOrNull { it.id == editingId }?.format.orEmpty(),
+                                                resources.firstOrNull { it.id == editingId }?.driveProviders.orEmpty(),
+                                                resources.firstOrNull { it.id == editingId }?.driveStatuses.orEmpty(),
+                                                resources.firstOrNull { it.id == editingId }?.enabled ?: true
+                                            )
+                                            val index = resources.indexOfFirst { it.id == editingId }
+                                            if (index >= 0) resources[index] = item else resources.add(item)
+                                            persist()
+                                            selectedTab = if (type == "直播源") "直播" else "订阅"
+                                            page = "list"
+                                            when (type) {
+                                                "影视资源采集站" -> startResourceTest(item.id, "流浪地球")
+                                                "直播源" -> startLiveTest(item)
+                                            }
+                                        }
+                                    }
+                                    .padding(vertical = 13.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            "nodes" -> {
+                val source = resources.firstOrNull { it.id == selectedDriveId }
+                if (source == null) {
+                    EmptyCollection("订阅源不存在", "该配置可能已被删除", "返回列表") { page = "list" }
+                } else if (nodesLoading) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        androidx.compose.material.CircularProgressIndicator(color = Color(0xFF347FD1))
+                    }
+                } else if (nodesError.isNotBlank()) {
+                    EmptyCollection("节点读取失败", nodesError, "重新加载") {
+                        nodesLoading = true
+                        nodesError = ""
+                        scope.launch {
+                            runCatching { SubscriptionSourceRepository.loadNodes(source.address) }
+                                .onSuccess { sourceNodes = it; if (it.isEmpty()) nodesError = "订阅配置中没有 sites 节点列表" }
+                                .onFailure { nodesError = it.message ?: "订阅配置读取失败" }
+                            nodesLoading = false
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        item {
+                            Text(
+                                "共 " + sourceNodes.size + " 个节点 · 包含影视节点及网盘配置节点",
+                                color = Muted, fontSize = 11.sp
+                            )
+                        }
+                        items(sourceNodes) { node ->
+                            val isDriveNode = Regex("(?i)(网盘|drive|115|baidu|百度|aliyun|阿里|quark|夸克|123pan|天翼|移动云|uc)")
+                                .containsMatchIn(node.name + " " + node.api + " " + node.key + " " + node.ext)
+                            fun openNodeConfig() {
+                                selectedNode = node
+                                page = "node_config"
+                            }
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White).border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                                    .noRippleClickable { openNodeConfig() }
+                                    .padding(13.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        node.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (isDriveNode) {
+                                        Text(
+                                            "网盘配置节点", color = Color(0xFF7E79A5), fontSize = 9.sp,
+                                            modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                                                .background(Color(0xFFF0EEF7)).padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    when (node.type) { 0 -> "XML 节点"; 1 -> "JSON 节点"; 3 -> "Spider 节点"; else -> "类型 " + node.type } +
+                                        " · " + (if (node.searchable) "可搜索" else "不参与搜索") +
+                                        " · " + (if (node.quickSearch) "快速搜索" else "普通搜索"),
+                                    color = Color(0xFF347FD1), fontSize = 10.sp
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    node.api.ifBlank { "此节点没有独立 API 地址（保留在订阅配置中）" },
+                                    color = Color(0xFF6F8095), fontSize = 10.sp, lineHeight = 15.sp
+                                )
+                                if (node.ext.isNotBlank() || node.jar.isNotBlank()) {
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(
+                                        listOfNotNull(
+                                            "扩展配置".takeIf { node.ext.isNotBlank() },
+                                            "Spider 扩展包".takeIf { node.jar.isNotBlank() }
+                                        ).joinToString(" · "),
+                                        color = Muted, fontSize = 10.sp
+                                    )
+                                }
+                                Spacer(Modifier.height(7.dp))
+                                Text(
+                                    if (isDriveNode) "点击进入网盘配置 ›" else "点击进入节点配置 ›",
+                                    color = Color(0xFF347FD1), fontSize = 10.sp,
+                                    modifier = Modifier.fillMaxWidth().noRippleClickable { openNodeConfig() }.padding(vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            "node_config" -> {
+                val node = selectedNode
+                if (node == null) {
+                    EmptyCollection("节点不存在", "请返回节点列表重新选择", "返回节点列表") { page = "nodes" }
+                } else {
+                    val detectedProviders = DriveProviderDetector.detectInText(
+                        node.name + " " + node.api + " " + node.key + " " + node.ext + " " + node.jar
+                    )
+                    val providerName = detectedProviders.firstOrNull()
+                    val nodeIdentity = node.name + " " + node.api + " " + node.key + " " + node.ext + " " + node.jar
+                    val isPanConfigNode = Regex("(?i)(PanConfigGuard|MyPanGuard|WexConfigGuard|csp_.*PanGuard|csp_WexConfig)").containsMatchIn(nodeIdentity)
+                    val is115Node = providerName?.contains("115", true) == true ||
+                        Regex("(?i)(115网盘|115drive|115\\.com)").containsMatchIn(nodeIdentity)
+                    LazyColumn(
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 9.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        item {
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                    .background(Color.White).border(1.dp, Color.White, RoundedCornerShape(18.dp))
+                                    .padding(15.dp)
+                            ) {
+                                Text(node.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    when {
+                                        providerName != null -> "识别到网盘平台：$providerName"
+                                        isPanConfigNode -> "识别到通用网盘配置节点"
+                                        else -> "TVBox 节点配置"
+                                    },
+                                    color = Color(0xFF347FD1), fontSize = 11.sp,
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
+                                Text(
+                                    "节点类型：${node.type} · " + (if (node.searchable) "参与影视搜索" else "不参与影视搜索"),
+                                    color = Muted, fontSize = 10.sp,
+                                    modifier = Modifier.padding(top = 5.dp)
+                                )
+                            }
+                        }
+                        if (isPanConfigNode && !is115Node) {
+                            item {
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                        .background(Color.White).padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("网盘配置中心", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "该节点使用 PanConfigGuard / MyPanGuard 管理网盘配置。已识别为网盘配置节点，下面显示当前应用已接入的账号授权能力。",
+                                        color = Muted, fontSize = 11.sp, lineHeight = 17.sp
+                                    )
+                                    Text("115：已有 OAuth 扫码与文件名搜索；当前流程仍需要开放平台 client_id", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                                    Text("百度、阿里、夸克、123、移动、天翼、UC：尚未接入真实账号授权与个人网盘搜索，不显示为已登录", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                                }
+                            }
+                            item {
+                                Drive115LoginCard(
+                                    context = context,
+                                    preferences = drivePreferences,
+                                    loggedIn = is115LoggedIn,
+                                    onLoginChanged = { is115LoggedIn = it }
+                                )
+                            }
+                            item {
+                                Drive115SearchCard(context = context, loggedIn = is115LoggedIn)
+                            }
+                        } else if (is115Node) {
+                            item {
+                                Drive115LoginCard(
+                                    context = context,
+                                    preferences = drivePreferences,
+                                    loggedIn = is115LoggedIn,
+                                    onLoginChanged = { is115LoggedIn = it }
+                                )
+                            }
+                            item {
+                                Drive115SearchCard(
+                                    context = context,
+                                    loggedIn = is115LoggedIn
+                                )
+                            }
+                        } else if (providerName != null) {
+                            item {
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                        .background(Color.White).padding(14.dp)
+                                ) {
+                                    Text("网盘授权", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        "已识别该网盘配置节点。目前应用尚未接入此平台的官方扫码授权，暂不显示伪造二维码。节点原始扩展配置保留在下方，可用于核对 TVBox 节点参数。",
+                                        color = Muted, fontSize = 11.sp, lineHeight = 17.sp
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            Column(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White).padding(14.dp)
+                            ) {
+                                Text("节点地址", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(node.api.ifBlank { "未提供独立 API 地址" }, color = Muted, fontSize = 10.sp)
+                                Spacer(Modifier.height(10.dp))
+                                Text("节点标识", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(node.key.ifBlank { node.name }, color = Muted, fontSize = 10.sp)
+                                if (node.ext.isNotBlank()) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("扩展配置（ext）", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        runCatching { org.json.JSONObject(node.ext).toString(2) }.getOrDefault(node.ext),
+                                        color = Color(0xFF6F8095), fontSize = 10.sp, lineHeight = 15.sp
+                                    )
+                                }
+                                if (node.jar.isNotBlank()) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Text("Spider 扩展包", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(node.jar, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            "list" -> {
+                if (selectedTab == "海报") {
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 36.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
+                    ) {
+                        item {
+                            PosterSourceCard(
+                                title = "TMDB",
+                                description = "热门电影、剧集与分类榜单；保留自定义 API 地址和 Key",
+                                enabled = tmdbEnabled,
+                                onToggle = {
+                                    if (tmdbEnabled) {
+                                        Toast.makeText(context, "海报数据源至少启用一个", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        tmdbEnabled = true
+                                        doubanEnabled = false
+                                        preferences.edit().putBoolean("tmdb_enabled", true)
+                                            .putBoolean("douban_enabled", false).apply()
+                                        clearHomeWeeklyCache(context)
+                                    }
+                                },
+                                onEdit = { posterEditingSource = "TMDB"; page = "poster_editor" }
+                            )
+                        }
+                        item {
+                            PosterSourceCard(
+                                title = "豆瓣",
+                                description = "电影、华语剧集、全球剧集及综艺周榜",
+                                enabled = doubanEnabled,
+                                onToggle = {
+                                    if (doubanEnabled) {
+                                        Toast.makeText(context, "海报数据源至少启用一个", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        doubanEnabled = true
+                                        tmdbEnabled = false
+                                        preferences.edit().putBoolean("douban_enabled", true)
+                                            .putBoolean("tmdb_enabled", false).apply()
+                                        clearHomeWeeklyCache(context)
+                                    }
+                                },
+                                onEdit = { posterEditingSource = "豆瓣"; page = "poster_editor" }
+                            )
+                        }
+                    }
+                } else {
+                val filteredResources = when (selectedTab) {
+                    "订阅" -> resources.filter { it.type == "影视资源采集站" }
+                    "直播" -> resources.filter { it.type == "直播源" }
+                    else -> emptyList()
+                }
+                if (filteredResources.isEmpty()) {
+                    ConfigEmptyState()
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 35.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(filteredResources, key = { it.id }) { item ->
+                            var revealed by remember(item.id) { mutableStateOf(false) }
+                            val actionWidth = 144.dp
+                            val actionWidthPx = with(LocalDensity.current) { actionWidth.toPx() }
+                            val swipeOffset = remember(item.id) { Animatable(0f) }
+                            val swipeScope = rememberCoroutineScope()
+                            Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(17.dp))) {
+                                Row(
+                                    Modifier.align(Alignment.CenterEnd).width(actionWidth).height(72.dp)
+                                        .background(Color(0xFFE8EDF4)),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                ) {
+                                    Column(Modifier.weight(1f).fillMaxHeight().clickable {
+                                        revealed = false
+                                        resetEditor(item.type, item)
+                                    }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text("编辑", color = Color(0xFF347FD1), fontSize = 12.sp)
+                                    }
+                                    Column(Modifier.weight(1f).fillMaxHeight()
+                                        .clip(RoundedCornerShape(topEnd = 17.dp, bottomEnd = 17.dp))
+                                        .background(Color(0xFFCE6670))
+                                        .clickable { revealed = false; pendingDeleteResource = item },
+                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        Text("删除", color = Color.White, fontSize = 12.sp)
+                                    }
+                                }
+                                Column(
+                                    Modifier.fillMaxWidth().graphicsLayer { translationX = swipeOffset.value; alpha = 1f }
+                                        .clip(if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
+                                        .background(Color.White)
+                                        .border(1.dp, Color(0xFFF0F2F6), if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
+                                        .pointerInput(item.id) {
+                                            detectHorizontalDragGestures(
+                                                onHorizontalDrag = { change, amount ->
+                                                    change.consume()
+                                                    swipeScope.launch {
+                                                        swipeOffset.snapTo((swipeOffset.value + amount).coerceIn(-actionWidthPx, 0f))
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    swipeScope.launch {
+                                                        val open = swipeOffset.value < -(actionWidthPx * 0.45f)
+                                                        revealed = open
+                                                        swipeOffset.animateTo(if (open) -actionWidthPx else 0f, animationSpec = tween(180))
+                                                    }
+                                                },
+                                                onDragCancel = {
+                                                    swipeScope.launch {
+                                                        swipeOffset.animateTo(if (revealed) -actionWidthPx else 0f, animationSpec = tween(180))
+                                                    }
+                                                }
+                                            )
+                                        }.heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(item.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text("测试", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF347FD1))
+                                                .noRippleClickable {
+                                                    if (item.type == "影视资源采集站") startResourceTest(item.id, "流浪地球")
+                                                    else startLiveTest(item)
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 7.dp))
+                                        Spacer(Modifier.width(10.dp))
+                                        val toggleShape = RoundedCornerShape(50)
+                                            val toggleColor = if (item.enabled) Color(0xFF347FD1) else Color(0xFFD5D9E1)
+                                            Box(
+                                                Modifier.width(42.dp).height(24.dp).clip(toggleShape).background(toggleColor)
+                                                    .noRippleClickable {
+                                                        val enabled = !item.enabled
+                                                        val index = resources.indexOfFirst { it.id == item.id }
+                                                        if (index >= 0) resources[index] = resources[index].copy(enabled = enabled)
+                                                        persist()
+                                                        Toast.makeText(context, if (enabled) "订阅已启用" else "订阅已停用", Toast.LENGTH_SHORT).show()
+                                                    }.padding(3.dp),
+                                                contentAlignment = if (item.enabled) Alignment.CenterEnd else Alignment.CenterStart
+                                            ) {
+                                                Box(Modifier.size(18.dp).shadow(1.dp, CircleShape).background(Color.White, CircleShape))
+                                            }
+                                    }
+                                    if (item.type != "影视资源采集站") {
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(item.type, color = Color(0xFF347FD1), fontSize = 10.sp)
+                                        Spacer(Modifier.height(5.dp))
+                                        Text(item.address, color = Color(0xFF6F8095), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                }
+            }
+        }
+    }
+    if (showConfigDialog) {
+        AlertDialog(
+            onDismissRequest = { showConfigDialog = false },
+            title = { Text(if (selectedTab == "直播") "添加直播源" else "添加 CMS 订阅", color = Ink, fontSize = 17.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    ConfigInput(
+                        "名称", dialogName, { dialogName = it },
+                        "填写名称"
+                    )
+                    ConfigInput(
+                        if (selectedTab == "直播") "直播源地址" else "接口地址",
+                        dialogAddress, { dialogAddress = it },
+                        if (selectedTab == "直播") "填写 M3U / TXT 地址" else "填写资源站接口地址"
+                    )
+                    if (selectedTab != "订阅") {
+                        Text("支持常见 M3U / TXT 直播列表地址。", color = Muted, fontSize = 10.sp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (dialogName.isNotBlank() && dialogAddress.isNotBlank()) {
+                        val resourceType = if (selectedTab == "直播") "直播源" else "影视资源采集站"
+                        val newResourceId = System.currentTimeMillis()
+                        resources.add(
+                            ManagedResource(
+                                newResourceId, resourceType, dialogName.trim(),
+                                dialogAddress.trim(), if (resourceType == "影视资源采集站") "CMS" else ""
+                            )
+                        )
+                        persist()
+                        showConfigDialog = false
+                        if (resourceType == "影视资源采集站") startResourceTest(newResourceId, "流浪地球")
+                        else resources.lastOrNull()?.let(::startLiveTest)
+                    }
+                }) { Text("保存", color = Color(0xFF347FD1), fontSize = 13.sp) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showConfigDialog = false }) {
+                    Text("取消", color = Muted, fontSize = 13.sp)
+                }
+            },
+            backgroundColor = Color.White,
+            shape = RoundedCornerShape(18.dp)
+        )
+    }
+    pendingDeleteResource?.let { resource ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteResource = null },
+            title = { Text("删除订阅资源", color = Ink) },
+            text = { Text("确定删除「${resource.name}」吗？删除后无法恢复。", color = Muted) },
+            confirmButton = {
+                TextButton(onClick = {
+                    resources.remove(resource)
+                    persist()
+                    pendingDeleteResource = null
+                    Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
+                }) { Text("确认删除", color = Color(0xFFB36E77)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteResource = null }) { Text("取消", color = Muted) }
+            },
+            backgroundColor = Color.White
+        )
+    }
+}
+
+
+@Composable
+private fun PosterSourceCard(
+    title: String,
+    description: String,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color.White).padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(description, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
+            Text("编辑", Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).noRippleClickable(onEdit).padding(horizontal = 13.dp, vertical = 8.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
+            Spacer(Modifier.width(12.dp))
+            SourceToggle(enabled, onToggle)
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(if (enabled) "已启用" else "已停用", color = if (enabled) Color(0xFF347FD1) else Muted, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun SourceToggle(enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.width(44.dp).height(25.dp).clip(RoundedCornerShape(50))
+            .background(if (enabled) Color(0xFF347FD1) else Color(0xFFD5D9E1))
+            .noRippleClickable(onClick).padding(3.dp),
+        contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
+    ) { Box(Modifier.size(19.dp).background(Color.White, CircleShape)) }
+}
+
+@Composable
+private fun ConfigInput(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    singleLine: Boolean = true,
+    password: Boolean = false
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, color = Color(0xFF6F8095), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        androidx.compose.material.TextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = singleLine,
+            minLines = if (singleLine) 1 else 2,
+            placeholder = { Text(placeholder, color = Color(0xFFAAA5AF), fontSize = 11.sp) },
+            visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+            colors = androidx.compose.material.TextFieldDefaults.textFieldColors(
+                backgroundColor = Color(0xFFF1F5FA),
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                cursorColor = Color(0xFF347FD1)
+            )
+        )
+    }
+}
+
+private fun persistResources(
+    preferences: android.content.SharedPreferences,
+    resources: List<ManagedResource>
+) {
+    val array = org.json.JSONArray()
+    resources.forEach { item ->
+        array.put(
+            org.json.JSONObject().apply {
+                put("id", item.id)
+                put("type", item.type)
+                put("name", item.name)
+                put("address", item.address)
+                put("remark", item.remark)
+                put("account", item.account)
+                put("secret", item.secret)
+                put("format", item.format)
+                put("driveProviders", org.json.JSONArray(item.driveProviders))
+                put("driveStatuses", org.json.JSONObject().apply { item.driveStatuses.forEach { (provider, status) -> put(provider, status) } })
+                put("enabled", item.enabled)
+            }
+        )
+    }
+    preferences.edit().putString("items", array.toString()).apply()
+}
