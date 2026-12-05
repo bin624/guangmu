@@ -308,6 +308,16 @@ private fun PlayerIconControl(
     }
 }
 
+
+@Composable
+private fun PlayerTextControl(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 7.dp, vertical = 6.dp),
+        color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium
+    )
+}
+
 @Composable
 private fun PlayerProgressBar(
     position: Long,
