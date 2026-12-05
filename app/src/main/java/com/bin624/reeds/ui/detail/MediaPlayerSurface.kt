@@ -1,20 +1,27 @@
 package com.bin624.reeds.ui.detail
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.AlertDialog
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
-import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -414,45 +421,88 @@ internal fun MediaPlayerSurface(
     }
 
     if (showEpisodes && landscape) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showEpisodes = false },
-            title = {
-                Text("选择剧集", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            },
-            text = {
-                if (episodes.isEmpty()) {
-                    Text("当前播放源没有提供可选剧集", color = Color(0xFFD2D7E0), fontSize = 14.sp)
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.heightIn(max = 420.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(Color(0x77000000))
+                    .clickable { showEpisodes = false }
+            ) {
+                AnimatedVisibility(
+                    visible = showEpisodes,
+                    enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(),
+                    exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(),
+                    modifier = Modifier.align(Alignment.CenterEnd)
+                ) {
+                    Column(
+                        Modifier.fillMaxHeight()
+                            .fillMaxWidth(0.42f)
+                            .widthIn(min = 300.dp, max = 420.dp)
+                            .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                            .background(Color(0xFF17191F))
+                            .clickable { }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        itemsIndexed(episodes) { index, item ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                item.first,
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                                    .background(if (index == currentEpisodeIndex) Color(0xFF34445D) else Color(0xFF242832))
-                                    .clickable {
-                                        showEpisodes = false
-                                        onSelectEpisode(index)
-                                    }
-                                    .padding(horizontal = 13.dp, vertical = 12.dp),
-                                color = if (index == currentEpisodeIndex) Color.White else Color(0xFFD2D7E0),
-                                fontSize = 14.sp
+                                "选择剧集",
+                                Modifier.weight(1f),
+                                color = Color.White,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
+                            PlayerIconControl(Icons.Outlined.Close, "关闭选集", size = 34.dp) {
+                                showEpisodes = false
+                            }
+                        }
+                        if (episodes.isEmpty()) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("当前播放源没有提供可选剧集", color = Color(0xFFD2D7E0), fontSize = 14.sp)
+                            }
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(4),
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                itemsIndexed(episodes) { index, item ->
+                                    Box(
+                                        Modifier.fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(
+                                                if (index == currentEpisodeIndex) Color(0xFF34445D)
+                                                else Color(0xFF292D36)
+                                            )
+                                            .clickable {
+                                                showEpisodes = false
+                                                onSelectEpisode(index)
+                                            }
+                                            .padding(horizontal = 5.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            item.first,
+                                            color = if (index == currentEpisodeIndex) Color.White else Color(0xFFD2D7E0),
+                                            fontSize = 12.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showEpisodes = false }) {
-                    Text("关闭", color = Color.White)
-                }
-            },
-            backgroundColor = Color(0xFF17191F),
-            contentColor = Color.White,
-            shape = RoundedCornerShape(16.dp)
-        )
+            }
+        }
     }
 }
 
