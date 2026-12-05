@@ -67,7 +67,7 @@ internal fun MediaPlayerSurface(
             if (!dragging) position = player.currentPosition.coerceAtLeast(0L)
             duration = player.duration.takeIf { it > 0L } ?: 0L
             val videoSize = player.videoSize
-            resolution = if (videoSize.width > 0 && videoSize.height > 0) "\${videoSize.width} × \${videoSize.height}" else "视频信息加载中"
+            resolution = if (videoSize.width > 0 && videoSize.height > 0) "${videoSize.width} × ${videoSize.height}" else "视频信息加载中"
             delay(500)
         }
     }
