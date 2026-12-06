@@ -1,5 +1,8 @@
 package com.bin624.reeds.ui.profile
 
+import com.bin624.reeds.R
+import android.graphics.BitmapFactory
+
 import android.content.Context
 import android.app.Service
 import android.app.Notification
@@ -325,6 +328,7 @@ class DownloadNotificationService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val notificationId = 5101
     private val channelId = "media_download_progress"
+    private val notificationLargeIcon by lazy { BitmapFactory.decodeResource(resources, R.drawable.ic_launcher_foreground) }
     private val refresh = object : Runnable {
         override fun run() {
             DownloadCenter.refreshSegmented(this@DownloadNotificationService)
@@ -343,7 +347,8 @@ class DownloadNotificationService : Service() {
                 }
             }
             val notification = NotificationCompat.Builder(this@DownloadNotificationService, channelId)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setSmallIcon(R.drawable.ic_stat_notification)
+                .setLargeIcon(notificationLargeIcon)
                 .setContentTitle(task?.title ?: completed?.title ?: "光幕下载")
                 .setContentText(text)
                 .setOnlyAlertOnce(true)
@@ -370,7 +375,8 @@ class DownloadNotificationService : Service() {
             }
         )
         val initial = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_notification)
+                .setLargeIcon(notificationLargeIcon)
             .setContentTitle("光幕下载").setContentText("正在准备下载任务")
             .setOngoing(true).setOnlyAlertOnce(true).build()
         startForeground(notificationId, initial)
