@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import okhttp3.HttpUrl
@@ -631,8 +632,10 @@ object SubscriptionSourceRepository {
         configuredSitesSnapshot?.takeIf { it.first == raw && now - it.second.first < 180_000L }
             ?.let { return@coroutineScope it.second.second }
         val array = runCatching { JSONArray(raw) }.getOrNull() ?: JSONArray()
+        val loadLimit = Semaphore(8)
         val loaded = (0 until array.length()).mapNotNull { array.optJSONObject(it) }.map { item ->
             async {
+                loadLimit.withPermit {
                 if (!item.optBoolean("enabled", true)) return@async emptyList<SubscriptionSite>()
                 val address = item.optString("address").trim()
                 if (address.isBlank()) return@async emptyList<SubscriptionSite>()
@@ -690,6 +693,7 @@ object SubscriptionSourceRepository {
                     throw cancelled
                 } catch (_: Throwable) {
                     emptyList()
+                }
                 }
             }
         }.awaitAll().flatten().distinctBy { it.name + "|" + it.api }

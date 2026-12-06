@@ -328,7 +328,7 @@ class DownloadNotificationService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val notificationId = 5101
     private val channelId = "media_download_progress"
-    private val notificationLargeIcon by lazy { BitmapFactory.decodeResource(resources, R.drawable.ic_launcher_foreground) }
+    private val notificationLargeIcon by lazy { BitmapFactory.decodeResource(resources, R.drawable.icon) }
     private val refresh = object : Runnable {
         override fun run() {
             DownloadCenter.refreshSegmented(this@DownloadNotificationService)
