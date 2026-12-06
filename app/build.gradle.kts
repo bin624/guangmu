@@ -8,10 +8,10 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.bin624.reeds"
+        applicationId = "com.ayou.gm"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
+        versionCode = 4
         versionName = "0.3.0"
     }
 
