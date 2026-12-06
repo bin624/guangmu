@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   build:
@@ -63,3 +64,14 @@ jobs:
             --title "Debug APK ${GITHUB_SHA::7}" \
             --notes "分支 ${GITHUB_REF_NAME}，提交 ${GITHUB_SHA}，构建于 $(date -u '+%Y-%m-%d %H:%M UTC')" \
             --prerelease
+
+      - name: Keep only the latest completed build record
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/runs?status=completed&per_page=100" --jq '.workflow_runs[].id' \
+            | while read -r RUN_ID; do
+                [ "$RUN_ID" = "$GITHUB_RUN_ID" ] && continue
+                gh api --method DELETE "/repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID" || true
+              done
