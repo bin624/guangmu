@@ -918,7 +918,7 @@ fun MediaDetailScreen(
     if (showDownloadDialog) {
         AlertDialog(
             onDismissRequest = { showDownloadDialog = false },
-            title = { Text("选择下载集数", color = Color(0xFF26364A), fontWeight = FontWeight.Bold) },
+            title = { Text("选择下载集数", color = AppThemeTextColor, fontWeight = FontWeight.Bold) },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -982,7 +982,7 @@ fun MediaDetailScreen(
                 ) {
                     Text(
                         detail?.overview.orEmpty(),
-                        color = Color(0xFF55515B),
+                        color = AppThemeTextColor,
                         fontSize = 14.sp,
                         lineHeight = 22.sp
                     )
@@ -1123,7 +1123,7 @@ fun MediaDetailScreen(
                                         if (sourceLookup?.lines?.isNotEmpty() == true)
                                             "已加载 ${sourceLookup?.lines?.map { it.siteName }?.distinct()?.size ?: 0} 个播放源，正在继续查询其他来源…"
                                         else "正在等待首条可播放线路（${sourceCompletedSites}/${sourceTotalSites}）…",
-                                        color = Color(0xFF85818B), fontSize = 12.sp
+                                        color = AppThemeMutedColor, fontSize = 12.sp
                                     )
                                 }
                             }
@@ -1277,7 +1277,7 @@ fun MediaDetailScreen(
 
                 } else if (loading) {
                     androidx.compose.material.CircularProgressIndicator(
-                        modifier = Modifier.size(26.dp), color = Color(0xFF77717F), strokeWidth = 2.dp
+                        modifier = Modifier.size(26.dp), color = AppThemeAccent.value, strokeWidth = 2.dp
                     )
                     Text("正在获取影片详情", color = Color(0xFF85818B), fontSize = 13.sp)
                 } else {
@@ -1369,8 +1369,8 @@ private fun DetailHero(
             ) {
                 Box(
                     Modifier.width(104.dp).height(148.dp).clip(RoundedCornerShape(13.dp))
-                        .background(Color(0xFFE2DEE8))
-                        .border(1.dp, Color(0xFFE5EAF1), RoundedCornerShape(13.dp))
+                        .background(AppThemeFieldSurface)
+                        .border(1.dp, AppThemeOutline, RoundedCornerShape(13.dp))
                 ) {
                     DetailPhoto(target.posterUrl ?: detail?.posterUrl, Modifier.fillMaxSize())
                 }
@@ -1389,7 +1389,7 @@ private fun DetailHero(
                         detail?.genres?.takeIf { it.isNotEmpty() }?.take(2)?.joinToString(" · ")
                     ).joinToString(" · ")
                     if (meta.isNotBlank()) {
-                        Text(meta, color = Color(0xFF737F90), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(meta, color = AppThemeMutedColor, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (detail?.overview?.isNotBlank() == true) {
                         Text(
@@ -1452,10 +1452,10 @@ private fun DetailActionPill(
 @Composable
 private fun DetailRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Box(
-        Modifier.size(42.dp).clip(CircleShape).background(Color(0xEFFFFFFF)).border(1.dp, com.bin624.reeds.ui.profile.AppThemeOutline, CircleShape).clickable(onClick = onClick),
+        Modifier.size(42.dp).clip(CircleShape).background(AppThemeCardSurface).border(1.dp, com.bin624.reeds.ui.profile.AppThemeOutline, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = Color(0xFF34465E), modifier = Modifier.size(21.dp))
+        Icon(icon, contentDescription = null, tint = AppThemeTextColor, modifier = Modifier.size(21.dp))
     }
 }
 
