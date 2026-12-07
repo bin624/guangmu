@@ -73,7 +73,7 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-private val PageBackground: Color get() = if (AppThemeDark.value) Color(0xFF111217) else Color(0xFFF1EFF4)
+private val PageBackground: Color get() = if (AppThemeDark.value) Color(0xFF101216) else Color(0xFFF4F5F8)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -252,8 +252,8 @@ fun ReedsApp() {
         AnimatedVisibility(
             visible = profileDestination.isNotEmpty() && !liveFullscreen,
             modifier = Modifier.fillMaxSize().zIndex(10f),
-            enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
-            exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(230, easing = FastOutSlowInEasing)) + fadeOut(tween(160))
+            enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(140)),
+            exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(140))
         ) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
             ProfileDestinationScreen(
