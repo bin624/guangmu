@@ -207,7 +207,7 @@ fun ProfileDestinationScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.9f))
+                    Modifier.size(40.dp).clip(CircleShape).background(CardWhite.copy(alpha = 0.96f))
                         .noRippleClickable { if (destination == ProfileDestination.SETTINGS && cachePage) cachePage = false else onBack() },
                     contentAlignment = Alignment.Center
                 ) { Text("‹", color = Ink, fontSize = 27.sp) }
@@ -548,7 +548,7 @@ private fun MediaLibraryCollection(
                                 androidx.compose.material.LinearProgressIndicator(
                                     progress = progress,
                                     modifier = Modifier.fillMaxWidth().padding(top = 3.dp).height(4.dp).clip(RoundedCornerShape(8.dp)),
-                                    color = AppThemeAccent.value, backgroundColor = Color(0xFFE8EDF4)
+                                    color = AppThemeAccent.value, backgroundColor = FieldSurface
                                 )
                                 Text(
                                     "已观看 ${(progress * 100).toInt()}% · ${item.playbackPosition / 60_000} 分钟",
@@ -584,7 +584,7 @@ private fun MediaLibraryCollection(
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(CardWhite)
-        .border(1.dp, Color.White, RoundedCornerShape(19.dp)).padding(horizontal = 15.dp, vertical = 13.dp)) {
+        .border(1.dp, AppOutline, RoundedCornerShape(19.dp)).padding(horizontal = 15.dp, vertical = 13.dp)) {
         Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(7.dp))
         content()
@@ -606,7 +606,7 @@ private fun SettingInfo(title: String, subtitle: String, onClick: () -> Unit) {
 @Composable
 private fun ProfileGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(CardWhite)
-        .border(1.dp, Color.White, RoundedCornerShape(21.dp)).padding(horizontal = 15.dp, vertical = 11.dp)) {
+        .border(1.dp, AppOutline, RoundedCornerShape(21.dp)).padding(horizontal = 15.dp, vertical = 11.dp)) {
         if (title.isNotBlank()) {
             Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
@@ -625,7 +625,7 @@ private fun FilterChips(options: List<String>, selected: String, onSelect: (Stri
         items(options) { option ->
             Text(option, color = if (selected == option) Color.White else Muted, fontSize = 11.sp,
                 modifier = Modifier.clip(RoundedCornerShape(18.dp))
-                    .background(if (selected == option) AppThemeAccent.value else Color.White)
+                    .background(if (selected == option) AppThemeAccent.value else CardWhite)
                     .clickable { onSelect(option) }.padding(horizontal = 12.dp, vertical = 9.dp))
         }
     }
@@ -1156,7 +1156,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     item {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                                .background(CardWhite).border(1.dp, Color.White, RoundedCornerShape(19.dp))
+                                .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
                                 .padding(15.dp)
                         ) {
                             Text("基本信息", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1295,7 +1295,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             }
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                    .background(CardWhite).border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                                    .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(16.dp))
                                     .noRippleClickable { openNodeConfig() }
                                     .padding(13.dp)
                             ) {
@@ -1366,7 +1366,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         item {
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                    .background(CardWhite).border(1.dp, Color.White, RoundedCornerShape(18.dp))
+                                    .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(18.dp))
                                     .padding(15.dp)
                             ) {
                                 Text(node.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
