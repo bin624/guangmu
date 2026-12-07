@@ -284,6 +284,7 @@ fun ReedsApp() {
                 },
                 initialQuery = searchInitialQuery,
                 isActive = detailStack.isEmpty(),
+                backdrop = pageBackdrop,
                 modifier = Modifier.fillMaxSize().zIndex(10f)
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
             )

@@ -80,8 +80,15 @@ internal fun MediaPlayerSurface(
     var locked by remember { mutableStateOf(false) }
     var showEpisodes by remember { mutableStateOf(false) }
     var episodeDialogMounted by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val playerPrefs = remember(context) { context.getSharedPreferences("guangmu_player_settings", Context.MODE_PRIVATE) }
+    val longPressSpeed = remember(playerPrefs) { playerPrefs.getFloat("long_press_speed", 2f) }
     var speed by remember { mutableFloatStateOf(1f) }
-    var resizeMode by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var resizeMode by remember { mutableIntStateOf(when (playerPrefs.getInt("resize_mode", 0)) {
+        1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+        2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+    }) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var resolution by remember { mutableStateOf("等待视频信息") }
@@ -90,7 +97,6 @@ internal fun MediaPlayerSurface(
     var holdingFastForward by remember { mutableStateOf(false) }
     var gestureHud by remember { mutableStateOf<String?>(null) }
     var gestureLevel by remember { mutableFloatStateOf(0.5f) }
-    val context = LocalContext.current
     val activity = remember(context) {
         var current: Context? = context
         while (current is ContextWrapper && current !is Activity) current = current.baseContext
@@ -178,7 +184,7 @@ internal fun MediaPlayerSurface(
                         onLongPress = {
                             if (!locked) {
                                 holdingFastForward = true
-                                player.setPlaybackSpeed(2f)
+                                player.setPlaybackSpeed(longPressSpeed)
                                 controlsVisible = false
                             }
                         },
@@ -277,7 +283,7 @@ internal fun MediaPlayerSurface(
 
         if (holdingFastForward) {
             Text(
-                "2倍速快进",
+                "${longPressSpeed}倍速快进",
                 Modifier.align(Alignment.TopCenter)
                     .padding(top = if (landscape) 58.dp else 42.dp)
                     .clip(RoundedCornerShape(20.dp))

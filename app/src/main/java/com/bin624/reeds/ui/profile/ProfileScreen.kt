@@ -105,7 +105,7 @@ private val AppOutline get() = AppThemeOutline
 private val ResourceValidationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 enum class ProfileDestination(val title: String) {
-    FAVORITES("我的收藏"), HISTORY("历史记录"), PLAYLISTS("我的片单"), DOWNLOADS("我的下载"), DATA_SYNC("登录同步"), DATA_BASE("数据底座"), RULE_REPOSITORY("规则仓库"), PLAYER_SETTINGS("播放器"), APPEARANCE("外观"), ABOUT("关于"), SETTINGS("设置")
+    FAVORITES("我的收藏"), HISTORY("历史记录"), PLAYLISTS("我的片单"), DOWNLOADS("下载管理"), DATA_SYNC("登录同步"), DATA_BASE("数据底座"), RULE_REPOSITORY("规则仓库"), PLAYER_SETTINGS("播放器"), APPEARANCE("外观"), ABOUT("关于"), SETTINGS("设置")
 }
 
 @Composable
@@ -315,13 +315,7 @@ fun ProfileDestinationScreen(
                 WebDavSyncScreen(Modifier.fillMaxSize())
             }
             ProfileDestination.PLAYER_SETTINGS -> {
-                LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardWhite).padding(18.dp)) {
-                        Text("播放器", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
-                        Text("播放器设置入口已独立。当前播放内核与播放行为保持不变。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                    } }
-                }
+                PlayerParameterSettingsScreen(Modifier.fillMaxSize())
             }
             ProfileDestination.APPEARANCE -> {
                 AppearanceSettingsScreen(Modifier.fillMaxSize())
@@ -504,17 +498,10 @@ private fun MediaLibraryCollection(
     }
     fun mediaCategory(item: ProfileMediaItem): String {
         val genreText = item.genres.joinToString(" ")
-        return when {
-            genreText.contains("动画") || genreText.contains("动漫") -> "动漫"
-            genreText.contains("综艺") || genreText.contains("真人秀") || genreText.contains("脱口秀") -> "综艺"
-            item.mediaType == "movie" -> "电影"
-            item.mediaType == "tv" -> "剧集"
-            genreText.contains("电视剧") || genreText.contains("连续剧") -> "剧集"
-            else -> "电影"
-        }
+        return if (item.mediaType.contains("short", true) || item.mediaType.contains("短剧") ||
+            genreText.contains("短剧") || item.sourceMediaType.contains("短剧")) "短剧" else "正剧"
     }
-    val typeLabels = listOf("电影", "剧集", "综艺", "动漫").filter { category -> entries.any { mediaCategory(it) == category } }
-    val categories = listOf("全部") + typeLabels
+    val categories = listOf("全部", "正剧", "短剧")
     Column(Modifier.fillMaxSize()) {
         if (entries.isNotEmpty()) {
             FilterChips(categories, filter.takeIf { it in categories } ?: "全部", onFilter)
@@ -807,6 +794,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var doubanCustomBase by rememberSaveable { mutableStateOf(preferences.getString("douban_custom_base", "").orEmpty()) }
     var shortDramaBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_base", "https://duanjubaike.cn/drama/list").orEmpty()) }
     var activeBase by rememberSaveable { mutableStateOf(preferences.getString("active_base", if (preferences.getBoolean("tmdb_enabled", false)) "TMDB" else "豆瓣") ?: "豆瓣") }
+    var shortDramaActiveBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_active_base", "短剧百科") ?: "短剧百科") }
     var posterEditingSource by rememberSaveable { mutableStateOf("豆瓣") }
     var tmdbCustomBase by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_base", "").orEmpty()) }
     var tmdbCustomKey by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_key", "").orEmpty()) }
@@ -1525,7 +1513,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         preferences.edit().putBoolean("douban_enabled", true).putBoolean("tmdb_enabled", false).apply()
                                         clearHomeWeeklyCache(context)
                                     },
-                                    onEdit = { posterEditingSource = "豆瓣"; page = "poster_editor" }
+                                    onEdit = { }
                                 )
                             }
                         }
@@ -1537,22 +1525,21 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             Row(Modifier.fillMaxWidth()) {
                                 PosterSourceCard(
                                     title = "短剧百科", description = "短剧作品与分类", domain = "duanjubaike.cn",
-                                    enabled = activeBase == "短剧百科", modifier = Modifier.weight(1f),
+                                    enabled = shortDramaActiveBase == "短剧百科", modifier = Modifier.weight(1f),
                                     onToggle = {
-                                        activeBase = "短剧百科"
-                                        preferences.edit().putString("active_base", "短剧百科").apply()
-                                        preferences.edit().putString("short_drama_base", shortDramaBase.trim().ifBlank { "https://duanjubaike.cn/drama/list" }).apply()
+                                        shortDramaActiveBase = "短剧百科"
+                                        preferences.edit().putString("short_drama_active_base", "短剧百科").putString("short_drama_base", "https://duanjubaike.cn/drama/list").apply()
                                     },
-                                    onEdit = { posterEditingSource = "短剧百科"; page = "poster_editor" }
+                                    onEdit = { }
                                 )
                                 Spacer(Modifier.weight(1f))
                             }
                         }
                         item {
-                            Row(
+                            if (activeBase == "TMDB") Row(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(CardWhite)
                                     .border(1.dp, AppOutline, RoundedCornerShape(17.dp))
-                                    .noRippleClickable { posterEditingSource = activeBase; page = "poster_editor" }
+                                    .noRippleClickable { posterEditingSource = "TMDB"; page = "poster_editor" }
                                     .padding(horizontal = 15.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1946,6 +1933,50 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun PlayerParameterSettingsScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("guangmu_player_settings", android.content.Context.MODE_PRIVATE) }
+    var holdSpeed by remember { mutableFloatStateOf(prefs.getFloat("long_press_speed", 2f)) }
+    var resizeMode by remember { mutableIntStateOf(prefs.getInt("resize_mode", 0)) }
+    val speeds = listOf(1.5f, 2f, 2.5f, 3f, 4f)
+    val sizes = listOf(0 to "默认尺寸", 1 to "拉伸", 2 to "裁剪填充")
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardWhite).padding(16.dp)) {
+                Text("长按倍速", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("播放时长按画面，临时使用所选倍速；松开后恢复正常速度。", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp, bottom = 13.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    speeds.forEach { value ->
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                            .background(if (holdSpeed == value) AppThemeAccent.value else FieldSurface)
+                            .noRippleClickable { holdSpeed = value; prefs.edit().putFloat("long_press_speed", value).apply() }
+                            .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            Text("${value}x", color = if (holdSpeed == value) Color.White else Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardWhite).padding(16.dp)) {
+                Text("默认画面尺寸", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("选择播放器打开时默认使用的画面适配方式。", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp, bottom = 13.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    sizes.forEach { (value, label) ->
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                            .background(if (resizeMode == value) AppThemeAccent.value else FieldSurface)
+                            .noRippleClickable { resizeMode = value; prefs.edit().putInt("resize_mode", value).apply() }
+                            .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            Text(label, color = if (resizeMode == value) Color.White else Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("guangmu_appearance", android.content.Context.MODE_PRIVATE) }
@@ -1956,7 +1987,7 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
         AppThemeDark.value = when (theme) { "dark" -> true; "light" -> false; else -> night }
         AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$accent")) }.getOrDefault(AppThemeAccent.value)
     }
-    val colors = listOf("347FD1" to "蓝色", "7956C8" to "紫色", "299B78" to "绿色", "E18A35" to "橙色", "D95765" to "红色", "269BA8" to "青色")
+    val colors = listOf("347FD1" to "蓝色", "7956C8" to "紫色", "299B78" to "绿色", "E18A35" to "橙色", "D95765" to "红色", "269BA8" to "青色", "5B7CFA" to "靛蓝", "A66DD4" to "薰衣草", "8A9B42" to "橄榄", "D47745" to "陶土")
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardWhite).padding(16.dp)) {
@@ -1984,15 +2015,20 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardWhite).padding(16.dp)) {
                 Text("主题色设置", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(13.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    colors.forEach { (hex, label) ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).noRippleClickable {
-                            accent = hex; prefs.edit().putString("theme_accent", hex).apply(); AppThemeAccent.value = Color(android.graphics.Color.parseColor("#$hex"))
-                        }) {
-                            Box(Modifier.size(30.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor("#$hex")))
-                                .border(if (accent == hex) 3.dp else 0.dp, if (accent == hex) Ink else Color.Transparent, CircleShape))
-                            Spacer(Modifier.height(5.dp))
-                            Text(label, color = Muted, fontSize = 9.sp)
+                colors.chunked(5).forEach { rowColors ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rowColors.forEach { (hex, label) ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).noRippleClickable {
+                                accent = hex
+                                prefs.edit().putString("theme_accent", hex).apply()
+                                AppThemeAccent.value = Color(android.graphics.Color.parseColor("#$hex"))
+                            }) {
+                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
+                                    .background(Color(android.graphics.Color.parseColor("#$hex")))
+                                    .border(if (accent == hex) 3.dp else 0.dp, if (accent == hex) Ink else Color.Transparent, RoundedCornerShape(11.dp)))
+                                Spacer(Modifier.height(5.dp))
+                                Text(label, color = Muted, fontSize = 9.sp, maxLines = 1)
+                            }
                         }
                     }
                 }

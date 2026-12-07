@@ -31,6 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -97,6 +105,7 @@ fun SearchScreen(
     onOpenDetail: (SubscriptionMediaResult, String, String?) -> Unit,
     initialQuery: String = "",
     isActive: Boolean = true,
+    backdrop: Backdrop? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = isActive, onBack = onBack)
@@ -274,15 +283,24 @@ fun SearchScreen(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            val glassShape = RoundedCornerShape(50)
+            val glassBack = if (backdrop != null) Modifier.drawBackdrop(
+                backdrop = backdrop, shape = { glassShape },
+                effects = { vibrancy(); blur(8.dp.toPx()); lens(10.dp.toPx(), 12.dp.toPx()) },
+                highlight = { Highlight.Default.copy(alpha = 0.58f) },
+                shadow = { Shadow(alpha = 0.14f) },
+                innerShadow = { InnerShadow(radius = 5.dp, alpha = 0.08f) },
+                onDrawSurface = { drawRect(Color.White.copy(alpha = 0.18f)) }
+            ) else Modifier.background(AppThemeCardSurface)
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(AppThemeCardSurface)
-                    .clickable(onClick = onBack),
+                Modifier.size(42.dp).then(glassBack).border(1.dp, Color.White.copy(alpha = 0.55f), glassShape)
+                    .clip(glassShape).clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = SearchInk, modifier = Modifier.size(21.dp)) }
             Spacer(Modifier.width(9.dp))
             Row(
-                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(13.dp)).background(AppThemeCardSurface)
-                    .border(1.dp, AppThemeOutline, RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
+                Modifier.weight(1f).height(46.dp).then(glassBack).border(1.dp, Color.White.copy(alpha = 0.55f), glassShape)
+                    .clip(glassShape).padding(horizontal = 15.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BasicTextField(
@@ -292,26 +310,18 @@ fun SearchScreen(
                     singleLine = true,
                     textStyle = TextStyle(color = SearchInk, fontSize = 14.sp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                        onSearch = { submitSearch() }
-                    ),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { submitSearch() }),
                     decorationBox = { inner ->
                         Box {
-                            if (query.isEmpty()) {
-                                Text("搜索影片", color = SearchMuted, fontSize = 12.sp)
-                            }
+                            if (query.isEmpty()) Text("搜索影片", color = SearchMuted, fontSize = 12.sp)
                             inner()
                         }
                     }
                 )
-                if (query.isNotEmpty()) {
-                    Text(
-                        "×",
-                        Modifier.clickable { clearSearch() }.padding(start = 8.dp),
-                        color = SearchMuted,
-                        fontSize = 20.sp
-                    )
-                }
+                if (query.isNotEmpty()) Text("×", Modifier.clickable { clearSearch() }.padding(end = 8.dp), color = SearchMuted, fontSize = 20.sp)
+                Box(Modifier.width(1.dp).height(21.dp).background(AppThemeOutline))
+                Text("搜索", Modifier.clickable { submitSearch() }.padding(start = 12.dp, vertical = 8.dp),
+                    color = AppThemeAccent.value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 

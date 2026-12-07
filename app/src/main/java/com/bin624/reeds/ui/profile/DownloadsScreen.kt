@@ -39,6 +39,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import com.bin624.reeds.ui.profile.AppThemePageBackground
+import com.bin624.reeds.ui.profile.AppThemeTextColor
+import com.bin624.reeds.ui.profile.AppThemeMutedColor
+import com.bin624.reeds.ui.profile.AppThemeCardSurface
+import com.bin624.reeds.ui.profile.AppThemeAccent
+import com.bin624.reeds.ui.profile.AppThemeFieldSurface
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,9 +69,9 @@ import androidx.media3.ui.PlayerView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 
-private val DownloadsPageBg = Color(0xFFF1EFF4)
-private val DownloadsInk = Color(0xFF26364A)
-private val DownloadsMuted = Color(0xFF8998AA)
+private val DownloadsPageBg get() = AppThemePageBackground
+private val DownloadsInk get() = AppThemeTextColor
+private val DownloadsMuted get() = AppThemeMutedColor
 
 data class MediaDownloadTask(
     val id: String,
@@ -406,17 +412,6 @@ fun DownloadsDestinationScreen(modifier: Modifier = Modifier) {
     val tasks by DownloadCenter.tasks.collectAsState()
     var selectedDirectory by remember { mutableStateOf(DownloadCenter.directory(context)) }
     var offlinePlaybackTask by remember { mutableStateOf<MediaDownloadTask?>(null) }
-    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                )
-                DownloadCenter.setDirectory(context, uri)
-                selectedDirectory = uri.toString()
-            }
-        }
-    }
     LaunchedEffect(Unit) {
         DownloadCenter.load(context)
         while (true) {
@@ -426,28 +421,23 @@ fun DownloadsDestinationScreen(modifier: Modifier = Modifier) {
     }
     Column(modifier.fillMaxSize().background(DownloadsPageBg)
         .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("下载位置（HLS / DASH 保存在光幕离线缓存）", color = DownloadsInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    selectedDirectory.ifBlank { "Download/GM（默认）" },
-                    color = DownloadsMuted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
-                )
-            }
-            Text("更改", Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFEAF1FA))
-                .clickable { folderLauncher.launch(null) }.padding(horizontal = 15.dp, vertical = 9.dp),
-                color = Color(0xFF347FD1), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(14.dp)).background(AppThemeCardSurface).padding(13.dp)) {
+            Text("下载保存位置", color = DownloadsInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(selectedDirectory.ifBlank { "Download/GM（默认）" }, color = DownloadsMuted, fontSize = 10.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            Text("HLS / DASH 内容保存在光幕离线缓存", color = DownloadsMuted, fontSize = 10.sp,
+                modifier = Modifier.padding(top = 3.dp))
         }
         if (tasks.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(top = 90.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("还没有下载内容", color = DownloadsInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text("在影视详情页选择可下载的直链后，点按下载按钮", color = DownloadsMuted, fontSize = 11.sp)
-                Text("选择下载目录", Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFEAF1FA)).clickable { folderLauncher.launch(null) }.padding(horizontal = 16.dp, vertical = 9.dp), color = Color(0xFF347FD1), fontSize = 12.sp)
+
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(tasks, key = { it.id }) { task ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp),
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(AppThemeCardSurface).padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(task.title, color = DownloadsInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -460,7 +450,7 @@ fun DownloadsDestinationScreen(modifier: Modifier = Modifier) {
                             LinearProgressIndicator(
                                 progress = if (task.total > 0) (task.downloaded.toFloat() / task.total).coerceIn(0f, 1f) else 0f,
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
-                                color = Color(0xFF347FD1), backgroundColor = Color(0xFFE8EDF4)
+                                color = AppThemeAccent.value, backgroundColor = AppThemeFieldSurface
                             )
                         }
                         if (task.error.isNotBlank()) Text(task.error, color = Color(0xFFB36E77), fontSize = 10.sp)
