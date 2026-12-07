@@ -822,7 +822,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var doubanCustomBase by rememberSaveable { mutableStateOf(preferences.getString("douban_custom_base", "").orEmpty()) }
     var shortDramaBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_base", "https://duanjubaike.cn/drama/list").orEmpty()) }
     var activeBase by rememberSaveable { mutableStateOf(if (preferences.getBoolean("tmdb_enabled", false) && !preferences.getBoolean("douban_enabled", false)) "TMDB" else "豆瓣") }
-    var shortDramaActiveBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_active_base", "短剧百科") ?: "短剧百科") }
+    var shortDramaActiveBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_active_base", "短剧百科")?.takeIf { it == "短剧百科" } ?: "短剧百科") }
     var posterEditingSource by rememberSaveable { mutableStateOf("豆瓣") }
     var tmdbCustomBase by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_base", "").orEmpty()) }
     var tmdbCustomKey by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_key", "").orEmpty()) }
