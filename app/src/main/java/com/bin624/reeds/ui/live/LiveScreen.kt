@@ -218,7 +218,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
         item {
             if (selectedChannel == null) {
                 Box(Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
+                    .background(AppThemeCardSurface), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (loading) {
                             CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = Color.White)
@@ -266,7 +266,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
         }
         if (sources.isNotEmpty()) {
             item {
-                Text("直播源", color = Color(0xFF302D35), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("直播源", color = AppThemeTextColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     sources.forEach { source ->
@@ -298,9 +298,9 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("频道列表", color = Color(0xFF29272E), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("频道列表", color = AppThemeTextColor, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(7.dp))
-                    Text("${visibleChannels.size} 个频道", color = Color(0xFF99949F), fontSize = 10.sp)
+                    Text("${visibleChannels.size} 个频道", color = AppThemeMutedColor, fontSize = 10.sp)
                 }
             }
             items(visibleChannels, key = { it.id }) { channel ->
@@ -319,10 +319,10 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
                         Text(channel.name, color = Color(0xFF302D35), fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(3.dp))
-                        Text(channel.category, color = Color(0xFF96919B), fontSize = 10.sp)
+                        Text(channel.category, color = AppThemeMutedColor, fontSize = 10.sp)
                     }
                     Text(if (active) "正在播放" else "播放",
-                        color = if (active) AppThemeAccent.value else Color(0xFF8A8790),
+                        color = if (active) AppThemeAccent.value else AppThemeMutedColor,
                         fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
@@ -331,7 +331,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
         }
         item {
             Text("播放效果取决于直播源有效性、网络环境和频道授权状态。",
-                Modifier.fillMaxWidth().padding(top = 2.dp), color = Color(0xFFA19CA6), fontSize = 10.sp)
+                Modifier.fillMaxWidth().padding(top = 2.dp), color = AppThemeMutedColor, fontSize = 10.sp)
         }
     }
 }
