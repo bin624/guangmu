@@ -1041,7 +1041,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     ) { Icon(Icons.Outlined.Add, contentDescription = "添加", tint = Ink, modifier = Modifier.size(23.dp)) }
                 }
             }
-            if (mode != "poster") {
+            if (mode != "poster" && (resources.isNotEmpty() || mode == "all")) {
                 Row(
                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
