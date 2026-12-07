@@ -79,7 +79,6 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var reloadKey by remember { mutableIntStateOf(0) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
     val featured = remember(items) { items.take(8) }
     val pagerState = rememberPagerState(pageCount = { featured.size })
 
@@ -154,11 +153,11 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
         }
 
         // The source page is used only as a catalog transport. The visible interface is native Compose.
-        AndroidView(
+        if (isActive) AndroidView(
             modifier = Modifier.size(1.dp).alpha(0f),
             factory = { viewContext ->
                 WebView(viewContext).apply {
-                    webView = this
+                    tag = reloadKey
                     setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
@@ -239,7 +238,8 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
                 }
             },
             update = { view ->
-                if (reloadKey > 0 && view.url != null) {
+                if (view.tag != reloadKey) {
+                    view.tag = reloadKey
                     loading = true
                     view.reload()
                 }
@@ -247,7 +247,6 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
             onRelease = { view ->
                 view.stopLoading()
                 view.destroy()
-                webView = null
             }
         )
     }

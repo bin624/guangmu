@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -85,14 +86,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 val AppThemeDark = mutableStateOf(false)
+val AppThemeProgress = mutableFloatStateOf(0f)
 val AppThemeAccent = mutableStateOf(Color(0xFF347FD1))
-val AppThemePageBackground: Color get() = if (AppThemeDark.value) Color(0xFF101216) else Color(0xFFF4F5F8)
-val AppThemeTextColor: Color get() = if (AppThemeDark.value) Color(0xFFE9EDF3) else Color(0xFF202631)
-val AppThemeMutedColor: Color get() = if (AppThemeDark.value) Color(0xFFA1AAB8) else Color(0xFF778293)
-val AppThemeCardSurface: Color get() = if (AppThemeDark.value) Color(0xFF1B2028) else Color(0xFFFFFFFF)
-val AppThemeFieldSurface: Color get() = if (AppThemeDark.value) Color(0xFF252C36) else Color(0xFFF0F3F7)
-val AppThemeAccentContainer: Color get() = if (AppThemeDark.value) AppThemeAccent.value.copy(alpha = 0.22f) else AppThemeAccent.value.copy(alpha = 0.12f)
-val AppThemeOutline: Color get() = if (AppThemeDark.value) Color(0xFF343D49) else Color(0xFFE2E7EE)
+val AppThemePageBackground: Color get() = lerp(Color(0xFFF4F5F8), Color(0xFF101216), AppThemeProgress.value)
+val AppThemeTextColor: Color get() = lerp(Color(0xFF202631), Color(0xFFE9EDF3), AppThemeProgress.value)
+val AppThemeMutedColor: Color get() = lerp(Color(0xFF778293), Color(0xFFA1AAB8), AppThemeProgress.value)
+val AppThemeCardSurface: Color get() = lerp(Color.White, Color(0xFF1B2028), AppThemeProgress.value)
+val AppThemeFieldSurface: Color get() = lerp(Color(0xFFF0F3F7), Color(0xFF252C36), AppThemeProgress.value)
+val AppThemeAccentContainer: Color get() = AppThemeAccent.value.copy(alpha = 0.12f + 0.10f * AppThemeProgress.value)
+val AppThemeOutline: Color get() = lerp(Color(0xFFE2E7EE), Color(0xFF343D49), AppThemeProgress.value)
 private val PageBg get() = AppThemePageBackground
 private val Ink get() = AppThemeTextColor
 private val Muted get() = AppThemeMutedColor
@@ -122,6 +124,7 @@ fun ProfileScreen(
         val mode = appearancePrefs.getString("theme_mode", "system") ?: "system"
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         AppThemeDark.value = when (mode) { "dark" -> true; "light" -> false; else -> night }
+        AppThemeProgress.value = if (AppThemeDark.value) 1f else 0f
         val hex = appearancePrefs.getString("theme_accent", "347FD1") ?: "347FD1"
         AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrDefault(AppThemeAccent.value)
     }
@@ -1985,6 +1988,7 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         AppThemeDark.value = when (theme) { "dark" -> true; "light" -> false; else -> night }
+        AppThemeProgress.value = if (AppThemeDark.value) 1f else 0f
         AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$accent")) }.getOrDefault(AppThemeAccent.value)
     }
     val colors = listOf("347FD1" to "蓝色", "7956C8" to "紫色", "299B78" to "绿色", "E18A35" to "橙色", "D95765" to "红色", "269BA8" to "青色", "5B7CFA" to "靛蓝", "A66DD4" to "薰衣草", "8A9B42" to "橄榄", "D47745" to "陶土")

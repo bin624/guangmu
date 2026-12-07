@@ -44,6 +44,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import com.bin624.reeds.ui.components.LiquidGlassBottomBar
@@ -52,6 +53,7 @@ import com.bin624.reeds.ui.detail.MediaDetailTarget
 import com.bin624.reeds.ui.home.HomeScreen
 import com.bin624.reeds.ui.live.LiveScreen
 import com.bin624.reeds.ui.profile.AppThemeDark
+import com.bin624.reeds.ui.profile.AppThemeProgress
 import com.bin624.reeds.ui.profile.AppThemeTextColor
 import com.bin624.reeds.ui.profile.AppThemeMutedColor
 import com.bin624.reeds.ui.profile.AppThemeAccent
@@ -108,6 +110,8 @@ fun ReedsApp() {
     val hazeState = remember { HazeState() }
     val view = LocalView.current
     val configuration = LocalConfiguration.current
+    val themeProgress by animateFloatAsState(if (AppThemeDark.value) 1f else 0f, animationSpec = tween(320, easing = FastOutSlowInEasing), label = "theme-transition")
+    SideEffect { AppThemeProgress.value = themeProgress }
     val immersiveDetailPlayer = detailStack.isNotEmpty() && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     SideEffect {
