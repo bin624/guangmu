@@ -1617,13 +1617,56 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 }
 
 
+private fun encryptWebDavPassword(context: android.content.Context, value: String): String {
+    if (value.isEmpty()) return ""
+    return runCatching {
+        val alias = "guangmu_webdav_password"
+        val store = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (!store.containsAlias(alias)) {
+            val generator = javax.crypto.KeyGenerator.getInstance(
+                android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore"
+            )
+            generator.init(
+                android.security.keystore.KeyGenParameterSpec.Builder(
+                    alias,
+                    android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT
+                ).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setRandomizedEncryptionRequired(true).build()
+            )
+            generator.generateKey()
+        }
+        val key = (store.getKey(alias, null) as java.security.Key)
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key)
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        android.util.Base64.encodeToString(cipher.iv + encrypted, android.util.Base64.NO_WRAP)
+    }.getOrDefault("")
+}
+
+private fun decryptWebDavPassword(context: android.content.Context): String {
+    val prefs = context.getSharedPreferences("guangmu_webdav", android.content.Context.MODE_PRIVATE)
+    val encoded = prefs.getString("password_enc", "").orEmpty()
+    if (encoded.isBlank()) return prefs.getString("password", "").orEmpty()
+    return runCatching {
+        val all = android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP)
+        val iv = all.copyOfRange(0, 12)
+        val payload = all.copyOfRange(12, all.size)
+        val store = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key = store.getKey("guangmu_webdav_password", null) as java.security.Key
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(128, iv))
+        String(cipher.doFinal(payload), Charsets.UTF_8)
+    }.getOrDefault("")
+}
+
 @Composable
 private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("guangmu_webdav", android.content.Context.MODE_PRIVATE) }
     var server by remember { mutableStateOf(prefs.getString("server", "").orEmpty()) }
     var username by remember { mutableStateOf(prefs.getString("username", "").orEmpty()) }
-    var password by remember { mutableStateOf(prefs.getString("password", "").orEmpty()) }
+    var password by remember(context) { mutableStateOf(decryptWebDavPassword(context)) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("同步收藏、订阅、直播及 TMDB / 豆瓣数据底座配置") }
     val scope = rememberCoroutineScope()
@@ -1642,7 +1685,7 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
         busy = true
         status = if (upload) "正在上传同步数据…" else "正在从坚果云恢复数据…"
         prefs.edit().putString("server", base).putString("username", username.trim())
-            .putString("password", password).apply()
+            .putString("password_enc", encryptWebDavPassword(context, password)).remove("password").apply()
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
