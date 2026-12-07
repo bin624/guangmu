@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
 import com.bin624.reeds.ui.profile.AppThemePageBackground
+import com.bin624.reeds.ui.profile.AppThemeAccent
 import com.bin624.reeds.ui.profile.AppThemeTextColor
 import com.bin624.reeds.ui.profile.AppThemeMutedColor
 import com.bin624.reeds.ui.profile.AppThemeFieldSurface
