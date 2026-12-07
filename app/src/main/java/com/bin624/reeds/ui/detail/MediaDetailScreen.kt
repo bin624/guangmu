@@ -1452,7 +1452,7 @@ private fun DetailActionPill(
 @Composable
 private fun DetailRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     Box(
-        Modifier.size(42.dp).clip(CircleShape).background(Color(0xEFFFFFFF)).border(1.dp, Color.White, CircleShape).clickable(onClick = onClick),
+        Modifier.size(42.dp).clip(CircleShape).background(Color(0xEFFFFFFF)).border(1.dp, com.bin624.reeds.ui.profile.AppThemeOutline, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = Color(0xFF34465E), modifier = Modifier.size(21.dp))
