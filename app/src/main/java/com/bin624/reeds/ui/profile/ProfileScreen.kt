@@ -73,11 +73,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 val AppThemeDark = mutableStateOf(false)
-val AppThemeAccent = mutableStateOf(Color(0xFF347FD1))
-private val PageBg: Color get() = if (AppThemeDark.value) Color(0xFF111217) else Color(0xFFF1EFF4)
-private val Ink: Color get() = if (AppThemeDark.value) Color(0xFFF1F2F5) else Color(0xFF26364A)
-private val Muted: Color get() = if (AppThemeDark.value) Color(0xFF9A9EAA) else Color(0xFF8998AA)
-private val CardWhite: Color get() = if (AppThemeDark.value) Color(0xFF202229) else Color(0xF5FFFFFF)
+val AppThemeAccent = mutableStateOf(AppThemeAccent.value)
+private val PageBg: Color get() = if (AppThemeDark.value) Color(0xFF101216) else Color(0xFFF4F5F8)
+private val Ink: Color get() = if (AppThemeDark.value) Color(0xFFE9EDF3) else Color(0xFF202631)
+private val Muted: Color get() = if (AppThemeDark.value) Color(0xFFA1AAB8) else Color(0xFF778293)
+private val CardWhite: Color get() = if (AppThemeDark.value) Color(0xFF1B2028) else Color(0xFFFFFFFF)
+private val FieldSurface: Color get() = if (AppThemeDark.value) Color(0xFF252C36) else Color(0xFFF0F3F7)
+private val AccentContainer: Color get() = if (AppThemeDark.value) AppThemeAccent.value.copy(alpha = 0.22f) else AppThemeAccent.value.copy(alpha = 0.12f)
+private val AppOutline: Color get() = if (AppThemeDark.value) Color(0xFF343D49) else Color(0xFFE2E7EE)
 
 // Process-scoped so leaving Configuration Management cannot cancel an active resource test.
 private val ResourceValidationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -101,7 +104,7 @@ fun ProfileScreen(
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         AppThemeDark.value = when (mode) { "dark" -> true; "light" -> false; else -> night }
         val hex = appearancePrefs.getString("theme_accent", "347FD1") ?: "347FD1"
-        AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrDefault(Color(0xFF347FD1))
+        AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrDefault(AppThemeAccent.value)
     }
     LazyColumn(
         modifier = modifier.fillMaxSize().background(PageBg),
@@ -109,7 +112,7 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
         item {
-            Text("观看", color = Color(0xFF62666D), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            Text("观看", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
                 ProfileRow("▤", "历史记录", "自动整理浏览与播放过的影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.HISTORY) }
@@ -118,7 +121,7 @@ fun ProfileScreen(
             }
         }
         item {
-            Text("数据管理", color = Color(0xFF62666D), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            Text("数据管理", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
                 ProfileRow("⇄", "登录同步", "坚果云 WebDAV 数据同步", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DATA_SYNC) }
@@ -127,7 +130,7 @@ fun ProfileScreen(
             }
         }
         item {
-            Text("播放器与外观", color = Color(0xFF62666D), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            Text("播放器与外观", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
                 ProfileRow("▣", "播放器", "播放器相关设置", Color.Gray) { onOpenDestination(ProfileDestination.PLAYER_SETTINGS) }
@@ -135,7 +138,7 @@ fun ProfileScreen(
             }
         }
         item {
-            Text("关于", color = Color(0xFF62666D), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+            Text("关于", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
                 ProfileRow("ⓘ", "关于", "光幕应用信息", Color.Gray) { }
@@ -143,7 +146,7 @@ fun ProfileScreen(
             }
         }
         item {
-            Text("光幕 · 发现值得看的每一部作品", Modifier.fillMaxWidth(), color = Color(0xFF9AA8B8), fontSize = 10.sp, textAlign = TextAlign.Center)
+            Text("光幕 · 发现值得看的每一部作品", Modifier.fillMaxWidth(), color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center)
         }
     }
     if (showClearCacheDialog) {
@@ -152,7 +155,7 @@ fun ProfileScreen(
             title = null,
             text = {
                 Text("将清理以下内容：\n\n• 首页周榜与海报缓存\n• 影片详情图片缓存\n• 网络请求及临时缓存文件\n\n不会删除收藏、观看记录、订阅与直播配置，也不会删除已下载的视频。",
-                    color = Color(0xFF50515A), fontSize = 13.sp, lineHeight = 20.sp)
+                    color = Ink, fontSize = 13.sp, lineHeight = 20.sp)
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -165,7 +168,7 @@ fun ProfileScreen(
                 TextButton(onClick = { showClearCacheDialog = false }) { Text("取消", color = Color(0xFF92949A), fontSize = 14.sp) }
             },
             shape = RoundedCornerShape(30.dp),
-            backgroundColor = Color.White
+            backgroundColor = CardWhite
         )
     }
 }
@@ -206,8 +209,8 @@ fun ProfileDestinationScreen(
                     color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 if (destination == ProfileDestination.PLAYLISTS && selectedPlaylist.isEmpty()) {
-                    Text("＋ 新建", color = Color(0xFF347FD1), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White)
+                    Text("＋ 新建", color = AppThemeAccent.value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(CardWhite)
                             .noRippleClickable { creatingPlaylist = !creatingPlaylist }.padding(horizontal = 13.dp, vertical = 8.dp))
                 }
             }
@@ -235,22 +238,22 @@ fun ProfileDestinationScreen(
                 } else {
                     if (creatingPlaylist) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(18.dp))
-                            .background(Color.White).padding(14.dp)) {
+                            .background(CardWhite).padding(14.dp)) {
                             Text("创建新片单", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(10.dp))
                             TextField(
                                 value = playlistName, onValueChange = { playlistName = it },
                                 modifier = Modifier.fillMaxWidth(), placeholder = { Text("例如：周末必看电影") }, singleLine = true,
                                 colors = TextFieldDefaults.textFieldColors(
-                                    backgroundColor = Color(0xFFF1F5FA), focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent, cursorColor = Color(0xFF347FD1)
+                                    backgroundColor = FieldSurface, focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent, cursorColor = AppThemeAccent.value
                                 )
                             )
                             Spacer(Modifier.height(10.dp))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                                 Text("取消", color = Muted, modifier = Modifier.clickable { creatingPlaylist = false }.padding(10.dp))
                                 Text("创建片单", color = Color.White, fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF347FD1))
+                                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(AppThemeAccent.value)
                                         .clickable {
                                             val name = playlistName.trim()
                                             if (name.isNotEmpty() && name !in playlists) playlists.add(name)
@@ -266,9 +269,9 @@ fun ProfileDestinationScreen(
                         LazyColumn(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                             items(playlists) { name ->
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).clip(RoundedCornerShape(17.dp))
-                                    .background(Color.White).clickable { selectedPlaylist = name }.padding(15.dp),
+                                    .background(CardWhite).clickable { selectedPlaylist = name }.padding(15.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFFE7F0FC)), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(13.dp)).background(AccentContainer), contentAlignment = Alignment.Center) {
                                         Text("▧", color = Color(0xFF5D91CF), fontSize = 22.sp)
                                     }
                                     Spacer(Modifier.width(12.dp))
@@ -294,7 +297,7 @@ fun ProfileDestinationScreen(
             }
             ProfileDestination.PLAYER_SETTINGS -> {
                 LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    item { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(18.dp)) {
+                    item { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardWhite).padding(18.dp)) {
                         Text("播放器", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(8.dp))
                         Text("播放器设置入口已独立。当前播放内核与播放行为保持不变。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
@@ -313,12 +316,12 @@ fun ProfileDestinationScreen(
                     val totalCacheBytes = cacheRows.sumOf { it.bytes }
                     LazyColumn(contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                         item {
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp)) {
+                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardWhite).padding(16.dp)) {
                                 Text("缓存总量", color = Muted, fontSize = 12.sp)
                                 Text(formatCacheSize(totalCacheBytes), color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                                 Text("仅清理缓存文件，不会删除收藏、观影记录或订阅配置。", color = Muted, fontSize = 11.sp)
                                 Spacer(Modifier.height(12.dp))
-                                Text("全部清理", Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF347FD1)).clickable {
+                                Text("全部清理", Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(AppThemeAccent.value).clickable {
                                     val bytes = clearAllAppCaches(context)
                                     cacheRefresh++
                                     Toast.makeText(context, "已清理 " + formatCacheSize(bytes), Toast.LENGTH_SHORT).show()
@@ -326,17 +329,17 @@ fun ProfileDestinationScreen(
                             }
                         }
                         items(cacheRows, key = { it.id }) { row ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardWhite).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(row.title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     Text(row.description, color = Muted, fontSize = 10.sp)
-                                    Text(formatCacheSize(row.bytes), color = Color(0xFF347FD1), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                                    Text(formatCacheSize(row.bytes), color = AppThemeAccent.value, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                                 }
                                 Text("清理", Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFFEAF1FA)).clickable {
                                     val bytes = clearOneAppCache(context, row.id)
                                     cacheRefresh++
                                     Toast.makeText(context, "已清理 " + formatCacheSize(bytes), Toast.LENGTH_SHORT).show()
-                                }.padding(horizontal = 13.dp, vertical = 8.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
+                                }.padding(horizontal = 13.dp, vertical = 8.dp), color = AppThemeAccent.value, fontSize = 11.sp)
                             }
                         }
                     }
@@ -507,7 +510,7 @@ private fun MediaLibraryCollection(
                 items(visible, key = { it.mediaType + "_" + it.id }) { item ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                            .background(Color.White).border(1.dp, Color(0xFFE8EEF5), RoundedCornerShape(17.dp))
+                            .background(CardWhite).border(1.dp, Color(0xFFE8EEF5), RoundedCornerShape(17.dp))
                             .clickable(enabled = prefix == "history_" && onOpenMedia != null) {
                                 onOpenMedia?.invoke(
                                     MediaDetailTarget(
@@ -525,8 +528,8 @@ private fun MediaLibraryCollection(
                             .padding(13.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE7F0FC)), contentAlignment = Alignment.Center) {
-                            Text(when (mediaCategory(item)) { "电影" -> "影"; "剧集" -> "剧"; "综艺" -> "综"; else -> "漫" }, color = Color(0xFF347FD1), fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(AccentContainer), contentAlignment = Alignment.Center) {
+                            Text(when (mediaCategory(item)) { "电影" -> "影"; "剧集" -> "剧"; "综艺" -> "综"; else -> "漫" }, color = AppThemeAccent.value, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -538,7 +541,7 @@ private fun MediaLibraryCollection(
                                 androidx.compose.material.LinearProgressIndicator(
                                     progress = progress,
                                     modifier = Modifier.fillMaxWidth().padding(top = 3.dp).height(4.dp).clip(RoundedCornerShape(8.dp)),
-                                    color = Color(0xFF347FD1), backgroundColor = Color(0xFFE8EDF4)
+                                    color = AppThemeAccent.value, backgroundColor = Color(0xFFE8EDF4)
                                 )
                                 Text(
                                     "已观看 ${(progress * 100).toInt()}% · ${item.playbackPosition / 60_000} 分钟",
@@ -573,7 +576,7 @@ private fun MediaLibraryCollection(
 
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(Color.White)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(CardWhite)
         .border(1.dp, Color.White, RoundedCornerShape(19.dp)).padding(horizontal = 15.dp, vertical = 13.dp)) {
         Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(7.dp))
@@ -613,9 +616,9 @@ private fun FilterChips(options: List<String>, selected: String, onSelect: (Stri
         horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         items(options) { option ->
-            Text(option, color = if (selected == option) Color.White else Color(0xFF6F8095), fontSize = 11.sp,
+            Text(option, color = if (selected == option) Color.White else Muted, fontSize = 11.sp,
                 modifier = Modifier.clip(RoundedCornerShape(18.dp))
-                    .background(if (selected == option) Color(0xFF347FD1) else Color.White)
+                    .background(if (selected == option) AppThemeAccent.value else Color.White)
                     .clickable { onSelect(option) }.padding(horizontal = 12.dp, vertical = 9.dp))
         }
     }
@@ -641,13 +644,13 @@ private fun ConfigTab(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (selected) Color.White else Color(0xFF50515A),
+            tint = if (selected) Color.White else Ink,
             modifier = Modifier.size(21.dp)
         )
         Spacer(Modifier.width(8.dp))
         Text(
             title,
-            color = if (selected) Color.White else Color(0xFF50515A),
+            color = if (selected) Color.White else Ink,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1
@@ -696,7 +699,7 @@ private fun ConfigEmptyState() {
 private fun EmptyCollection(title: String, subtitle: String, action: String, onAction: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(92.dp).clip(CircleShape).background(Color(0xFFE7F0FC)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(92.dp).clip(CircleShape).background(AccentContainer), contentAlignment = Alignment.Center) {
             Text("▧", color = Color(0xFF8CA9CA), fontSize = 38.sp)
         }
         Spacer(Modifier.height(18.dp))
@@ -705,7 +708,7 @@ private fun EmptyCollection(title: String, subtitle: String, action: String, onA
         Text(subtitle, color = Muted, fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(18.dp))
         if (action != "返回") Text(action, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF347FD1))
+            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(AppThemeAccent.value)
                 .noRippleClickable(onAction).padding(horizontal = 20.dp, vertical = 10.dp))
     }
 }
@@ -1019,24 +1022,24 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             ) {
                 Box(
                     Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape)
-                        .background(Color.White).noRippleClickable(onBack),
+                        .background(CardWhite).noRippleClickable(onBack),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color(0xFF202027), modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(10.dp))
                 Text(when (mode) { "poster" -> "数据底座"; "rules" -> "规则仓库"; else -> "数据管理" }, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 if (mode != "poster" && (selectedTab == "订阅" || selectedTab == "直播")) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(Color.White).noRippleClickable {
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(CardWhite).noRippleClickable {
                         importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
                     }, contentAlignment = Alignment.Center) { Text("⇧", color = Ink, fontSize = 19.sp) }
                     Spacer(Modifier.width(6.dp))
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(Color.White).noRippleClickable {
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(CardWhite).noRippleClickable {
                         exportLauncher.launch(if (selectedTab == "直播") "光幕-直播源.json" else "光幕-订阅源.json")
                     }, contentAlignment = Alignment.Center) { Text("⇩", color = Ink, fontSize = 19.sp) }
                     Spacer(Modifier.width(6.dp))
                     Box(
                         Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape)
-                            .background(Color.White).noRippleClickable { openTabDialog(selectedTab) },
+                            .background(CardWhite).noRippleClickable { openTabDialog(selectedTab) },
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Outlined.Add, contentDescription = "添加", tint = Ink, modifier = Modifier.size(23.dp)) }
                 }
@@ -1058,7 +1061,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             ) {
                 Box(
                     Modifier.size(46.dp).shadow(6.dp, CircleShape).clip(CircleShape)
-                        .background(Color.White).noRippleClickable {
+                        .background(CardWhite).noRippleClickable {
                             page = when (page) { "editor", "poster_editor" -> "list"; "node_config" -> "nodes"; "nodes" -> "list"; else -> "list" }
                         },
                     contentAlignment = Alignment.Center
@@ -1089,7 +1092,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item {
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(15.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardWhite).padding(15.dp)) {
                             Text(if (posterEditingSource == "TMDB") "TMDB 数据源" else "豆瓣周榜数据源", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(10.dp))
                             if (posterEditingSource == "TMDB") {
@@ -1107,8 +1110,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     }
                     item {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("取消", Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(Color.White).noRippleClickable { page = "list" }.padding(vertical = 13.dp), color = Muted, textAlign = TextAlign.Center)
-                            Text("保存设置", Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(Color(0xFF347FD1)).noRippleClickable {
+                            Text("取消", Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(CardWhite).noRippleClickable { page = "list" }.padding(vertical = 13.dp), color = Muted, textAlign = TextAlign.Center)
+                            Text("保存设置", Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(AppThemeAccent.value).noRippleClickable {
                                 preferences.edit().putString("tmdb_custom_base", tmdbCustomBase.trim()).putString("tmdb_custom_key", tmdbCustomKey.trim())
                                     .putString("douban_custom_base", doubanCustomBase.trim()).apply()
                                 page = "list"
@@ -1146,7 +1149,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     item {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                                .background(Color.White).border(1.dp, Color.White, RoundedCornerShape(19.dp))
+                                .background(CardWhite).border(1.dp, Color.White, RoundedCornerShape(19.dp))
                                 .padding(15.dp)
                         ) {
                             Text("基本信息", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -1200,7 +1203,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 "取消",
                                 color = Muted,
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                    .background(Color.White).noRippleClickable { page = "list"; editingId = null }
+                                    .background(CardWhite).noRippleClickable { page = "list"; editingId = null }
                                     .padding(vertical = 13.dp),
                                 textAlign = TextAlign.Center,
                                 fontSize = 13.sp
@@ -1210,7 +1213,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 color = Color.White,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                    .background(Color(0xFF347FD1))
+                                    .background(AppThemeAccent.value)
                                     .noRippleClickable {
                                         if (name.isNotBlank() && address.isNotBlank()) {
                                             val item = ManagedResource(
@@ -1252,7 +1255,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     EmptyCollection("订阅源不存在", "该配置可能已被删除", "返回列表") { page = "list" }
                 } else if (nodesLoading) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        androidx.compose.material.CircularProgressIndicator(color = Color(0xFF347FD1))
+                        androidx.compose.material.CircularProgressIndicator(color = AppThemeAccent.value)
                     }
                 } else if (nodesError.isNotBlank()) {
                     EmptyCollection("节点读取失败", nodesError, "重新加载") {
@@ -1285,7 +1288,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             }
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White).border(1.dp, Color.White, RoundedCornerShape(16.dp))
+                                    .background(CardWhite).border(1.dp, Color.White, RoundedCornerShape(16.dp))
                                     .noRippleClickable { openNodeConfig() }
                                     .padding(13.dp)
                             ) {
@@ -1307,12 +1310,12 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     when (node.type) { 0 -> "XML 节点"; 1 -> "JSON 节点"; 3 -> "Spider 节点"; else -> "类型 " + node.type } +
                                         " · " + (if (node.searchable) "可搜索" else "不参与搜索") +
                                         " · " + (if (node.quickSearch) "快速搜索" else "普通搜索"),
-                                    color = Color(0xFF347FD1), fontSize = 10.sp
+                                    color = AppThemeAccent.value, fontSize = 10.sp
                                 )
                                 Spacer(Modifier.height(5.dp))
                                 Text(
                                     node.api.ifBlank { "此节点没有独立 API 地址（保留在订阅配置中）" },
-                                    color = Color(0xFF6F8095), fontSize = 10.sp, lineHeight = 15.sp
+                                    color = Muted, fontSize = 10.sp, lineHeight = 15.sp
                                 )
                                 if (node.ext.isNotBlank() || node.jar.isNotBlank()) {
                                     Spacer(Modifier.height(5.dp))
@@ -1327,7 +1330,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 Spacer(Modifier.height(7.dp))
                                 Text(
                                     if (isDriveNode) "点击进入网盘配置 ›" else "点击进入节点配置 ›",
-                                    color = Color(0xFF347FD1), fontSize = 10.sp,
+                                    color = AppThemeAccent.value, fontSize = 10.sp,
                                     modifier = Modifier.fillMaxWidth().noRippleClickable { openNodeConfig() }.padding(vertical = 5.dp)
                                 )
                             }
@@ -1356,7 +1359,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         item {
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                    .background(Color.White).border(1.dp, Color.White, RoundedCornerShape(18.dp))
+                                    .background(CardWhite).border(1.dp, Color.White, RoundedCornerShape(18.dp))
                                     .padding(15.dp)
                             ) {
                                 Text(node.name, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -1366,7 +1369,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         isPanConfigNode -> "识别到通用网盘配置节点"
                                         else -> "TVBox 节点配置"
                                     },
-                                    color = Color(0xFF347FD1), fontSize = 11.sp,
+                                    color = AppThemeAccent.value, fontSize = 11.sp,
                                     modifier = Modifier.padding(top = 6.dp)
                                 )
                                 Text(
@@ -1380,7 +1383,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             item {
                                 Column(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White).padding(14.dp),
+                                        .background(CardWhite).padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text("网盘配置中心", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -1422,7 +1425,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             item {
                                 Column(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White).padding(14.dp)
+                                        .background(CardWhite).padding(14.dp)
                                 ) {
                                     Text("网盘授权", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(6.dp))
@@ -1436,7 +1439,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         item {
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White).padding(14.dp)
+                                    .background(CardWhite).padding(14.dp)
                             ) {
                                 Text("节点地址", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text(node.api.ifBlank { "未提供独立 API 地址" }, color = Muted, fontSize = 10.sp)
@@ -1448,7 +1451,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     Text("扩展配置（ext）", color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         runCatching { org.json.JSONObject(node.ext).toString(2) }.getOrDefault(node.ext),
-                                        color = Color(0xFF6F8095), fontSize = 10.sp, lineHeight = 15.sp
+                                        color = Muted, fontSize = 10.sp, lineHeight = 15.sp
                                     )
                                 }
                                 if (node.jar.isNotBlank()) {
@@ -1529,7 +1532,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         revealed = false
                                         resetEditor(item.type, item)
                                     }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Text("编辑", color = Color(0xFF347FD1), fontSize = 12.sp)
+                                        Text("编辑", color = AppThemeAccent.value, fontSize = 12.sp)
                                     }
                                     Column(Modifier.weight(1f).fillMaxHeight()
                                         .clip(RoundedCornerShape(topEnd = 17.dp, bottomEnd = 17.dp))
@@ -1542,7 +1545,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 Column(
                                     Modifier.fillMaxWidth().graphicsLayer { translationX = swipeOffset.value; alpha = 1f }
                                         .clip(if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
-                                        .background(Color.White)
+                                        .background(CardWhite)
                                         .border(1.dp, Color(0xFFF0F2F6), if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
                                         .pointerInput(item.id) {
                                             detectHorizontalDragGestures(
@@ -1572,7 +1575,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         Text(item.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text("测试", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF347FD1))
+                                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(AppThemeAccent.value)
                                                 .noRippleClickable {
                                                     if (item.type == "影视资源采集站") startResourceTest(item.id, "流浪地球")
                                                     else startLiveTest(item)
@@ -1580,7 +1583,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                                 .padding(horizontal = 12.dp, vertical = 7.dp))
                                         Spacer(Modifier.width(10.dp))
                                         val toggleShape = RoundedCornerShape(50)
-                                            val toggleColor = if (item.enabled) Color(0xFF347FD1) else Color(0xFFD5D9E1)
+                                            val toggleColor = if (item.enabled) AppThemeAccent.value else Color(0xFFD5D9E1)
                                             Box(
                                                 Modifier.width(42.dp).height(24.dp).clip(toggleShape).background(toggleColor)
                                                     .noRippleClickable {
@@ -1597,9 +1600,9 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     }
                                     if (item.type != "影视资源采集站") {
                                         Spacer(Modifier.height(5.dp))
-                                        Text(item.type, color = Color(0xFF347FD1), fontSize = 10.sp)
+                                        Text(item.type, color = AppThemeAccent.value, fontSize = 10.sp)
                                         Spacer(Modifier.height(5.dp))
-                                        Text(item.address, color = Color(0xFF6F8095), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(item.address, color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -1646,14 +1649,14 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         if (resourceType == "影视资源采集站") startResourceTest(newResourceId, "流浪地球")
                         else resources.lastOrNull()?.let(::startLiveTest)
                     }
-                }) { Text("保存", color = Color(0xFF347FD1), fontSize = 13.sp) }
+                }) { Text("保存", color = AppThemeAccent.value, fontSize = 13.sp) }
             },
             dismissButton = {
                 TextButton(onClick = { showConfigDialog = false }) {
                     Text("取消", color = Muted, fontSize = 13.sp)
                 }
             },
-            backgroundColor = Color.White,
+            backgroundColor = CardWhite,
             shape = RoundedCornerShape(18.dp)
         )
     }
@@ -1673,7 +1676,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             dismissButton = {
                 TextButton(onClick = { pendingDeleteResource = null }) { Text("取消", color = Muted) }
             },
-            backgroundColor = Color.White
+            backgroundColor = CardWhite
         )
     }
 }
@@ -1847,7 +1850,7 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)) {
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardWhite).padding(16.dp)) {
                 Text("坚果云 WebDAV", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(14.dp))
                 ConfigInput("服务器地址", server, { server = it }, "https://dav.jianguoyun.com/dav/")
@@ -1866,7 +1869,7 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(if (busy) "处理中…" else "上传同步", Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                    .background(if (busy) Color(0xFFB7C5D8) else Color(0xFF347FD1))
+                    .background(if (busy) Color(0xFFB7C5D8) else AppThemeAccent.value)
                     .noRippleClickable { sync(true) }.padding(vertical = 14.dp), color = Color.White,
                     textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (busy) "处理中…" else "从云端恢复", Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
@@ -1887,18 +1890,18 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) {
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         AppThemeDark.value = when (theme) { "dark" -> true; "light" -> false; else -> night }
-        AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$accent")) }.getOrDefault(Color(0xFF347FD1))
+        AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$accent")) }.getOrDefault(AppThemeAccent.value)
     }
     val colors = listOf("347FD1" to "蓝色", "7956C8" to "紫色", "299B78" to "绿色", "E18A35" to "橙色", "D95765" to "红色", "269BA8" to "青色")
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardWhite).padding(16.dp)) {
                 Text("主题模式", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("light" to "浅色", "dark" to "深色", "system" to "跟随系统").forEach { (value, label) ->
                         Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                            .background(if (theme == value) Color(0xFFE8EEF8) else Color(0xFFF4F4F6))
+                            .background(if (theme == value) AccentContainer else FieldSurface)
                              .noRippleClickable {
                                 theme = value
                                 prefs.edit().putString("theme_mode", value).apply()
@@ -1906,7 +1909,7 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
                                 AppThemeDark.value = when (value) { "dark" -> true; "light" -> false; else -> night }
                             }
                             .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(label, color = if (theme == value) Color(0xFF347FD1) else Ink, fontSize = 12.sp,
+                            Text(label, color = if (theme == value) AppThemeAccent.value else Ink, fontSize = 12.sp,
                                 fontWeight = if (theme == value) FontWeight.SemiBold else FontWeight.Normal)
                         }
                     }
@@ -1914,7 +1917,7 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardWhite).padding(16.dp)) {
                 Text("主题色设置", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(13.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1943,22 +1946,22 @@ private fun PosterSourceCard(
     onToggle: () -> Unit,
     onEdit: () -> Unit
 ) {
-    Column(modifier.aspectRatio(0.88f).clip(RoundedCornerShape(19.dp)).background(Color.White)
-        .border(if (enabled) 1.5.dp else 1.dp, if (enabled) Color(0xFF347FD1) else Color(0xFFE8EAF0), RoundedCornerShape(19.dp))
+    Column(modifier.aspectRatio(0.88f).clip(RoundedCornerShape(19.dp)).background(CardWhite)
+        .border(if (enabled) 1.5.dp else 1.dp, if (enabled) AppThemeAccent.value else AppOutline, RoundedCornerShape(19.dp))
         .noRippleClickable(onToggle).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
-            .background(if (enabled) Color(0xFFE4EFFD) else Color(0xFFF0F1F4)), contentAlignment = Alignment.Center) {
-            Text(if (title == "TMDB") "T" else "豆", color = if (enabled) Color(0xFF347FD1) else Color(0xFF788393),
+            .background(if (enabled) AccentContainer else FieldSurface), contentAlignment = Alignment.Center) {
+            Text(if (title == "TMDB") "T" else "豆", color = if (enabled) AppThemeAccent.value else Muted,
                 fontSize = 23.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
         Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Text(description, color = Muted, fontSize = 10.sp)
         Spacer(Modifier.height(9.dp))
-        Text(if (enabled) "当前使用" else "点击启用", color = if (enabled) Color(0xFF347FD1) else Muted, fontSize = 10.sp)
+        Text(if (enabled) "当前使用" else "点击启用", color = if (enabled) AppThemeAccent.value else Muted, fontSize = 10.sp)
         Spacer(Modifier.height(5.dp))
-        Text("配置", color = Color(0xFF347FD1), fontSize = 10.sp,
+        Text("配置", color = AppThemeAccent.value, fontSize = 10.sp,
             modifier = Modifier.noRippleClickable(onEdit).padding(horizontal = 12.dp, vertical = 4.dp))
     }
 }
@@ -1967,7 +1970,7 @@ private fun PosterSourceCard(
 private fun SourceToggle(enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.width(44.dp).height(25.dp).clip(RoundedCornerShape(50))
-            .background(if (enabled) Color(0xFF347FD1) else Color(0xFFD5D9E1))
+            .background(if (enabled) AppThemeAccent.value else Color(0xFFD5D9E1))
             .noRippleClickable(onClick).padding(3.dp),
         contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
     ) { Box(Modifier.size(19.dp).background(Color.White, CircleShape)) }
@@ -1983,20 +1986,20 @@ private fun ConfigInput(
     password: Boolean = false
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(label, color = Color(0xFF6F8095), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         androidx.compose.material.TextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = singleLine,
             minLines = if (singleLine) 1 else 2,
-            placeholder = { Text(placeholder, color = Color(0xFFAAA5AF), fontSize = 11.sp) },
+            placeholder = { Text(placeholder, color = Muted, fontSize = 11.sp) },
             visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             colors = androidx.compose.material.TextFieldDefaults.textFieldColors(
-                backgroundColor = Color(0xFFF1F5FA),
+                backgroundColor = FieldSurface,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
-                cursorColor = Color(0xFF347FD1)
+                cursorColor = AppThemeAccent.value
             )
         )
     }
