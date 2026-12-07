@@ -75,11 +75,11 @@ fun LiquidGlassBottomBar(
     modifier: Modifier = Modifier
 ) {
     val isLightTheme = true
-    val accentColor = if (isLightTheme) Color(0xFF087FF5) else Color(0xFF0091FF)
+    val accentColor = if (isLightTheme) Color(0xFF177E80) else Color(0xFF239B98)
     // A low-opacity cool tint lets the sampled page remain visible through the
     // vessel. The bar is glass, not an opaque white card.
     val vesselTint = if (isLightTheme) {
-        Color(0xFFDDE5F2).copy(alpha = 0.13f)
+        Color(0xFFFFFFFF).copy(alpha = 0.90f)
     } else {
         Color(0xFF242C3C).copy(alpha = 0.24f)
     }
@@ -174,11 +174,11 @@ fun LiquidGlassBottomBar(
                 ) {
                     NavigationIcon(
                         glyph = item.glyph,
-                        tint = if (selected) accentColor else if (isLightTheme) Color(0xFF454955) else Color(0xFFD8E2F0)
+                        tint = if (selected) accentColor else if (isLightTheme) Color(0xFF49595B) else Color(0xFFD4E1DF)
                     )
                     androidx.compose.material.Text(
                         text = item.title,
-                        color = if (selected) accentColor else if (isLightTheme) Color(0xFF454955) else Color(0xFFD8E2F0),
+                        color = if (selected) accentColor else if (isLightTheme) Color(0xFF49595B) else Color(0xFFD4E1DF),
                         fontSize = 10.sp,
                         lineHeight = 13.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
@@ -311,9 +311,9 @@ fun LiquidGlassBottomBar(
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
                         val lensTint = if (isLightTheme) {
-                            Color(0xFFCADBFF).copy(alpha = 0.24f + 0.10f * progress)
+                            Color(0xFFB8DAD6).copy(alpha = 0.24f + 0.10f * progress)
                         } else {
-                            Color(0xFF8FB8FF).copy(alpha = 0.16f + 0.10f * progress)
+                            Color(0xFF7BBAB5).copy(alpha = 0.16f + 0.10f * progress)
                         }
                         drawRect(lensTint)
                     }
