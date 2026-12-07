@@ -63,6 +63,9 @@ import com.bin624.reeds.ui.profile.AppThemeTextColor
 import com.bin624.reeds.ui.profile.AppThemeMutedColor
 import com.bin624.reeds.ui.profile.AppThemeAccent
 import com.bin624.reeds.ui.profile.AppThemeCardSurface
+import com.bin624.reeds.ui.profile.AppThemeFieldSurface
+import com.bin624.reeds.ui.profile.AppThemeOutline
+import com.bin624.reeds.ui.profile.AppThemeAccentContainer
 
 private val SearchBg get() = AppThemePageBackground
 private val SearchInk get() = AppThemeTextColor
@@ -279,7 +282,7 @@ fun SearchScreen(
             Spacer(Modifier.width(9.dp))
             Row(
                 Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(13.dp)).background(AppThemeCardSurface)
-                    .border(1.dp, Color(0xFFE3E9F1), RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
+                    .border(1.dp, AppThemeOutline, RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BasicTextField(
@@ -295,7 +298,7 @@ fun SearchScreen(
                     decorationBox = { inner ->
                         Box {
                             if (query.isEmpty()) {
-                                Text("搜索影片", color = Color(0xFF96919D), fontSize = 12.sp)
+                                Text("搜索影片", color = SearchMuted, fontSize = 12.sp)
                             }
                             inner()
                         }
@@ -478,7 +481,7 @@ private fun WaveSearchProgress(modifier: Modifier = Modifier) {
         animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
         label = "wave-phase"
     )
-    Canvas(modifier.clip(RoundedCornerShape(50)).background(Color(0xFFDCE8F7))) {
+    Canvas(modifier.clip(RoundedCornerShape(50)).background(AppThemeAccentContainer)) {
         val mid = size.height / 2f
         val amp = size.height * 0.34f
         val path = Path()
@@ -495,7 +498,7 @@ private fun WaveSearchProgress(modifier: Modifier = Modifier) {
 private fun SourceFilterItem(title: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp).clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Color(0xFFEAF2FD) else Color.Transparent).clickable(onClick = onClick)
+            .background(if (selected) AppThemeAccentContainer else Color.Transparent).clickable(onClick = onClick)
             .padding(horizontal = 7.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -607,7 +610,7 @@ private fun SubscriptionResultCard(item: SubscriptionMediaResult, onClick: (Stri
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(AppThemeCardSurface)
-            .border(1.dp, Color(0xFFE7EAF0), RoundedCornerShape(13.dp)).clickable { onClick(display.title, display.poster) }.padding(8.dp),
+            .border(1.dp, AppThemeOutline, RoundedCornerShape(13.dp)).clickable { onClick(display.title, display.poster) }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SearchPoster(display.poster)
@@ -636,11 +639,11 @@ private fun SearchPoster(url: String?) {
         }
     }
     Box(
-        Modifier.size(width = 62.dp, height = 88.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE8EEF6))
-            .border(1.dp, Color(0xFFE1E7EF), RoundedCornerShape(8.dp)),
+        Modifier.size(width = 62.dp, height = 88.dp).clip(RoundedCornerShape(8.dp)).background(AppThemeFieldSurface)
+            .border(1.dp, AppThemeOutline, RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center
     ) {
         bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        if (bitmap == null) Text("暂无海报", color = Color(0xFF9AA5B3), fontSize = 9.sp)
+        if (bitmap == null) Text("暂无海报", color = SearchMuted, fontSize = 9.sp)
     }
 }
