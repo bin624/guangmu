@@ -144,7 +144,7 @@ fun ProfileDestinationScreen(
     }
 
     Column(modifier.fillMaxSize().background(PageBg)) {
-        {
+        if (destination != ProfileDestination.DATA_BASE && destination != ProfileDestination.RULE_REPOSITORY) {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1658,6 +1658,11 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                     val bookmarks = org.json.JSONObject()
                     bookmarksPrefs.all.forEach { (k, v) -> bookmarks.put(k, v) }
                     snapshot.put("bookmarks", bookmarks)
+                    val resources = org.json.JSONObject()
+                    resourcePrefs.all.filterKeys {
+                        it == "items" || it == "tmdb_enabled" || it == "douban_enabled" ||
+                            it == "tmdb_custom_base" || it == "tmdb_custom_key" || it == "douban_custom_base"
+                    }.forEach { (k, v) -> resources.put(k, v) }
                     snapshot.put("resources", resources)
                     val endpoint = if (base.endsWith("/guangmu-sync.json")) base else "$base/guangmu-sync.json"
                     val auth = "Basic " + android.util.Base64.encodeToString(
@@ -1683,6 +1688,7 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                             if (data.optInt("version") != 1) error("云端数据版本不兼容")
                             val fav = data.optJSONObject("favorites") ?: org.json.JSONObject()
                             val favEditor = contextPrefs.edit()
+                            contextPrefs.all.keys.filter { it.startsWith("favorite_") }.forEach { favEditor.remove(it) }
                             val favKeys = fav.keys()
                             while (favKeys.hasNext()) {
                                 val key = favKeys.next()
@@ -1697,6 +1703,7 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                             favEditor.apply()
                             val bookmarkPrefs = context.getSharedPreferences("media_detail_bookmarks", android.content.Context.MODE_PRIVATE)
                             val bookmarkEditor = bookmarkPrefs.edit()
+                            bookmarkPrefs.all.keys.forEach { bookmarkEditor.remove(it) }
                             val bookmarkData = data.optJSONObject("bookmarks") ?: org.json.JSONObject()
                             val bookmarkKeys = bookmarkData.keys()
                             while (bookmarkKeys.hasNext()) {
