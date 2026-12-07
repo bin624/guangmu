@@ -71,10 +71,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val PageBg = Color(0xFFF1EFF4)
-private val Ink = Color(0xFF26364A)
-private val Muted = Color(0xFF8998AA)
-private val CardWhite = Color(0xF5FFFFFF)
+val AppThemeDark = mutableStateOf(false)
+val AppThemeAccent = mutableStateOf(Color(0xFF347FD1))
+private val PageBg: Color get() = if (AppThemeDark.value) Color(0xFF111217) else Color(0xFFF1EFF4)
+private val Ink: Color get() = if (AppThemeDark.value) Color(0xFFF1F2F5) else Color(0xFF26364A)
+private val Muted: Color get() = if (AppThemeDark.value) Color(0xFF9A9EAA) else Color(0xFF8998AA)
+private val CardWhite: Color get() = if (AppThemeDark.value) Color(0xFF202229) else Color(0xF5FFFFFF)
 
 // Process-scoped so leaving Configuration Management cannot cancel an active resource test.
 private val ResourceValidationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -91,6 +93,14 @@ fun ProfileScreen(
 ) {
     val context = LocalContext.current
     var showClearCacheDialog by remember { mutableStateOf(false) }
+    val appearancePrefs = remember(context) { context.getSharedPreferences("guangmu_appearance", android.content.Context.MODE_PRIVATE) }
+    LaunchedEffect(context) {
+        val mode = appearancePrefs.getString("theme_mode", "system") ?: "system"
+        val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        AppThemeDark.value = when (mode) { "dark" -> true; "light" -> false; else -> night }
+        val hex = appearancePrefs.getString("theme_accent", "347FD1") ?: "347FD1"
+        AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrDefault(Color(0xFF347FD1))
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize().background(PageBg),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 150.dp),
@@ -617,7 +627,7 @@ private fun ConfigTab(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val activeColor = Color(0xFF4D6396)
+    val activeColor = AppThemeAccent.value
     Row(
         modifier.height(44.dp).clip(RoundedCornerShape(18.dp))
             .background(if (selected) activeColor else Color(0xFFFAF9FC))
@@ -1872,6 +1882,11 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
     val prefs = remember(context) { context.getSharedPreferences("guangmu_appearance", android.content.Context.MODE_PRIVATE) }
     var theme by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
     var accent by remember { mutableStateOf(prefs.getString("theme_accent", "347FD1") ?: "347FD1") }
+    LaunchedEffect(Unit) {
+        val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        AppThemeDark.value = when (theme) { "dark" -> true; "light" -> false; else -> night }
+        AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$accent")) }.getOrDefault(Color(0xFF347FD1))
+    }
     val colors = listOf("347FD1" to "蓝色", "7956C8" to "紫色", "299B78" to "绿色", "E18A35" to "橙色", "D95765" to "红色", "269BA8" to "青色")
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
@@ -1882,7 +1897,12 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
                     listOf("light" to "浅色", "dark" to "深色", "system" to "跟随系统").forEach { (value, label) ->
                         Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
                             .background(if (theme == value) Color(0xFFE8EEF8) else Color(0xFFF4F4F6))
-                            .noRippleClickable { theme = value; prefs.edit().putString("theme_mode", value).apply() }
+                             .noRippleClickable {
+                                theme = value
+                                prefs.edit().putString("theme_mode", value).apply()
+                                val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                                AppThemeDark.value = when (value) { "dark" -> true; "light" -> false; else -> night }
+                            }
                             .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
                             Text(label, color = if (theme == value) Color(0xFF347FD1) else Ink, fontSize = 12.sp,
                                 fontWeight = if (theme == value) FontWeight.SemiBold else FontWeight.Normal)
@@ -1898,7 +1918,7 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     colors.forEach { (hex, label) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).noRippleClickable {
-                            accent = hex; prefs.edit().putString("theme_accent", hex).apply()
+                            accent = hex; prefs.edit().putString("theme_accent", hex).apply(); AppThemeAccent.value = Color(android.graphics.Color.parseColor("#$hex"))
                         }) {
                             Box(Modifier.size(30.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor("#$hex")))
                                 .border(if (accent == hex) 3.dp else 0.dp, if (accent == hex) Color(0xFF25262B) else Color.Transparent, CircleShape))
