@@ -275,7 +275,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
                             fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             modifier = Modifier.clip(RoundedCornerShape(16.dp))
-                                .background(if (active) AppThemeAccent.value else Color.White)
+                                .background(if (active) AppThemeAccent.value else AppThemeCardSurface)
                                 .clickable { selectedSourceId = source.id.toString() }
                                 .padding(horizontal = 13.dp, vertical = 8.dp))
                     }
@@ -290,7 +290,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
                         val active = category == selectedCategory
                         Text(category, color = if (active) Color.White else AppThemeMutedColor, fontSize = 11.sp,
                             modifier = Modifier.clip(RoundedCornerShape(17.dp))
-                                .background(if (active) AppThemeAccent.value else Color.White.copy(alpha = 0.9f))
+                                .background(if (active) AppThemeAccent.value else AppThemeCardSurface.copy(alpha = 0.96f))
                                 .clickable { selectedCategory = category }
                                 .padding(horizontal = 12.dp, vertical = 8.dp))
                     }
@@ -306,8 +306,8 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
             items(visibleChannels, key = { it.id }) { channel ->
                 val active = selectedChannel?.id == channel.id
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                    .background(if (active) AppThemeAccentContainer else Color.White.copy(alpha = 0.9f))
-                    .border(1.dp, if (active) AppThemeAccent.value.copy(alpha = 0.45f) else Color.White, RoundedCornerShape(15.dp))
+                    .background(if (active) AppThemeAccentContainer else AppThemeCardSurface)
+                    .border(1.dp, if (active) AppThemeAccent.value.copy(alpha = 0.45f) else AppThemeCardSurface, RoundedCornerShape(15.dp))
                     .clickable { selectedChannel = channel }.padding(horizontal = 13.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(AppThemeAccentContainer),
