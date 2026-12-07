@@ -24,6 +24,7 @@ android {
 dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
 
     // Match dsh's Compose toolchain so the copied Backdrop effects use the same API level.
