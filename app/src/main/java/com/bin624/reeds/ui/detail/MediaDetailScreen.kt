@@ -78,6 +78,11 @@ import kotlinx.coroutines.delay
 import android.widget.Toast
 import com.bin624.reeds.ui.profile.startMediaDownload
 import com.bin624.reeds.ui.profile.OfflineMediaStore
+import com.bin624.reeds.ui.profile.AppThemePageBackground
+import com.bin624.reeds.ui.profile.AppThemeCardSurface
+import com.bin624.reeds.ui.profile.AppThemeAccent
+import com.bin624.reeds.ui.profile.AppThemeTextColor
+import com.bin624.reeds.ui.profile.AppThemeMutedColor
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -919,7 +924,7 @@ fun MediaDetailScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = {
                             selectedDownloadUrls = if (selectedDownloadUrls.size == downloadOptions.size) emptySet() else downloadOptions.map { it.second }.toSet()
-                        }) { Text(if (selectedDownloadUrls.size == downloadOptions.size) "取消全选" else "全选", color = Color(0xFF347FD1)) }
+                        }) { Text(if (selectedDownloadUrls.size == downloadOptions.size) "取消全选" else "全选", color = AppThemeAccent.value) }
                     }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         items(downloadOptions) { option ->
@@ -929,7 +934,7 @@ fun MediaDetailScreen(
                                 androidx.compose.material.Checkbox(
                                     checked = option.second in selectedDownloadUrls,
                                     onCheckedChange = { checked -> selectedDownloadUrls = if (checked) selectedDownloadUrls + option.second else selectedDownloadUrls - option.second },
-                                    colors = androidx.compose.material.CheckboxDefaults.colors(checkedColor = Color(0xFF347FD1))
+                                    colors = androidx.compose.material.CheckboxDefaults.colors(checkedColor = AppThemeAccent.value)
                                 )
                                 Text(option.first, color = Color(0xFF26364A), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -956,10 +961,10 @@ fun MediaDetailScreen(
                         }
                         if (queued > 0) Toast.makeText(context, "已加入 " + queued + " 个下载任务", Toast.LENGTH_SHORT).show()
                     }
-                }, enabled = selectedDownloadUrls.isNotEmpty()) { Text("确认下载（" + selectedDownloadUrls.size + "）", color = Color(0xFF347FD1)) }
+                }, enabled = selectedDownloadUrls.isNotEmpty()) { Text("确认下载（" + selectedDownloadUrls.size + "）", color = AppThemeAccent.value) }
             },
             dismissButton = { TextButton(onClick = { showDownloadDialog = false }) { Text("取消", color = Color.Gray) } },
-            backgroundColor = Color.White,
+            backgroundColor = AppThemeCardSurface,
             shape = RoundedCornerShape(20.dp)
         )
     }
@@ -985,11 +990,11 @@ fun MediaDetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showOverviewDialog = false }) {
-                    Text("关闭", color = Color(0xFF347FD1))
+                    Text("关闭", color = AppThemeAccent.value)
                 }
             },
             shape = RoundedCornerShape(22.dp),
-            backgroundColor = Color.White
+            backgroundColor = AppThemeCardSurface
         )
     }
 
@@ -1021,7 +1026,7 @@ fun MediaDetailScreen(
         )
     } else {
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFFF1EFF4)),
+        modifier = modifier.fillMaxSize().background(AppThemePageBackground),
         contentPadding = PaddingValues(bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
@@ -1173,7 +1178,7 @@ fun MediaDetailScreen(
                                             Text(
                                                 sourceName,
                                                 Modifier.clip(RoundedCornerShape(18.dp))
-                                                    .background(Color.White)
+                                                    .background(AppThemeCardSurface)
                                                     .clickable { playbackSourceManuallySelected = true; selectedPlaybackSource = sourceName }
                                                     .padding(horizontal = 15.dp, vertical = 8.dp),
                                                 color = Color.Black,
@@ -1188,7 +1193,7 @@ fun MediaDetailScreen(
                                         Text(
                                             if (episodeOrderAscending) "正序" else "倒序",
                                             Modifier.clip(RoundedCornerShape(12.dp))
-                                                .background(Color.White)
+                                                .background(AppThemeCardSurface)
                                                 .clickable { episodeOrderAscending = !episodeOrderAscending }
                                                 .padding(horizontal = 13.dp, vertical = 7.dp),
                                             color = Color.Black, fontSize = 11.sp
@@ -1201,7 +1206,7 @@ fun MediaDetailScreen(
                                                 Text(
                                                     year,
                                                     Modifier.clip(RoundedCornerShape(9.dp))
-                                                        .background(Color.White)
+                                                        .background(AppThemeCardSurface)
                                                         .clickable { selectedSourceYear = year }
                                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                                     color = Color.Black,
@@ -1218,7 +1223,7 @@ fun MediaDetailScreen(
                                             rowEpisodes.forEach { (episode, displayName) ->
                                                 Box(
                                                     Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(10.dp))
-                                                        .background(Color.White)
+                                                        .background(AppThemeCardSurface)
                                                         .clickable {
                                                             failedPlaybackUrls = emptySet()
                                                             pendingResumePosition = 0L
@@ -1263,7 +1268,7 @@ fun MediaDetailScreen(
                                             sourceLookup = null
                                             selectedPlaybackSource = ""
                                         }.padding(vertical = 6.dp),
-                                        color = Color(0xFF347FD1), fontSize = 12.sp
+                                        color = AppThemeAccent.value, fontSize = 12.sp
                                     )
                                 }
                             }
@@ -1349,7 +1354,7 @@ private fun DetailHero(
     onShowOverview: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().background(Color(0xFFF1EFF4)),
+        Modifier.fillMaxWidth().background(AppThemePageBackground),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         playerContent()
@@ -1395,7 +1400,7 @@ private fun DetailHero(
                         )
                         Text(
                             "查看全文", Modifier.clickable(onClick = onShowOverview),
-                            color = Color(0xFF347FD1), fontSize = 11.sp, fontWeight = FontWeight.Medium
+                            color = AppThemeAccent.value, fontSize = 11.sp, fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -1433,7 +1438,7 @@ private fun DetailActionPill(
 ) {
     Row(
         modifier.height(42.dp).clip(RoundedCornerShape(24.dp))
-            .background(Color.White).clickable(onClick = onClick)
+            .background(AppThemeCardSurface).clickable(onClick = onClick)
             .padding(horizontal = 18.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
