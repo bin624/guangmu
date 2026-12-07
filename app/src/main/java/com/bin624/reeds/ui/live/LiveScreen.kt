@@ -218,7 +218,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
         item {
             if (selectedChannel == null) {
                 Box(Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(22.dp))
-                    .background(AppThemeCardSurface), contentAlignment = Alignment.Center) {
+                    .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (loading) {
                             CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = Color.White)
@@ -316,7 +316,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(channel.name, color = Color(0xFF302D35), fontSize = 13.sp,
+                        Text(channel.name, color = AppThemeTextColor, fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(3.dp))
                         Text(channel.category, color = AppThemeMutedColor, fontSize = 10.sp)
