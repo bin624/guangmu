@@ -68,6 +68,7 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
+// Shared neutral surface for the refreshed teal visual system.
 private val PageBackground = Color(0xFFF4F6F5)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
