@@ -74,13 +74,20 @@ import kotlinx.coroutines.withContext
 
 val AppThemeDark = mutableStateOf(false)
 val AppThemeAccent = mutableStateOf(AppThemeAccent.value)
-private val PageBg: Color get() = if (AppThemeDark.value) Color(0xFF101216) else Color(0xFFF4F5F8)
-private val Ink: Color get() = if (AppThemeDark.value) Color(0xFFE9EDF3) else Color(0xFF202631)
-private val Muted: Color get() = if (AppThemeDark.value) Color(0xFFA1AAB8) else Color(0xFF778293)
-private val CardWhite: Color get() = if (AppThemeDark.value) Color(0xFF1B2028) else Color(0xFFFFFFFF)
-private val FieldSurface: Color get() = if (AppThemeDark.value) Color(0xFF252C36) else Color(0xFFF0F3F7)
-private val AccentContainer: Color get() = if (AppThemeDark.value) AppThemeAccent.value.copy(alpha = 0.22f) else AppThemeAccent.value.copy(alpha = 0.12f)
-private val AppOutline: Color get() = if (AppThemeDark.value) Color(0xFF343D49) else Color(0xFFE2E7EE)
+val AppThemePageBackground: Color get() = if (AppThemeDark.value) Color(0xFF101216) else Color(0xFFF4F5F8)
+val AppThemeTextColor: Color get() = if (AppThemeDark.value) Color(0xFFE9EDF3) else Color(0xFF202631)
+val AppThemeMutedColor: Color get() = if (AppThemeDark.value) Color(0xFFA1AAB8) else Color(0xFF778293)
+val AppThemeCardSurface: Color get() = if (AppThemeDark.value) Color(0xFF1B2028) else Color(0xFFFFFFFF)
+val AppThemeFieldSurface: Color get() = if (AppThemeDark.value) Color(0xFF252C36) else Color(0xFFF0F3F7)
+val AppThemeAccentContainer: Color get() = if (AppThemeDark.value) AppThemeAccent.value.copy(alpha = 0.22f) else AppThemeAccent.value.copy(alpha = 0.12f)
+val AppThemeOutline: Color get() = if (AppThemeDark.value) Color(0xFF343D49) else Color(0xFFE2E7EE)
+private val PageBg get() = AppThemePageBackground
+private val Ink get() = AppThemeTextColor
+private val Muted get() = AppThemeMutedColor
+private val CardWhite get() = AppThemeCardSurface
+private val FieldSurface get() = AppThemeFieldSurface
+private val AccentContainer get() = AppThemeAccentContainer
+private val AppOutline get() = AppThemeOutline
 
 // Process-scoped so leaving Configuration Management cannot cancel an active resource test.
 private val ResourceValidationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
