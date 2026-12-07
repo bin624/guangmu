@@ -913,13 +913,13 @@ fun MediaDetailScreen(
     if (showDownloadDialog) {
         AlertDialog(
             onDismissRequest = { showDownloadDialog = false },
-            title = { Text("选择下载集数", color = Color(0xFF26364A), fontWeight = FontWeight.Bold) },
+            title = { Text("选择下载集数", color = Color(0xFF253438), fontWeight = FontWeight.Bold) },
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = {
                             selectedDownloadUrls = if (selectedDownloadUrls.size == downloadOptions.size) emptySet() else downloadOptions.map { it.second }.toSet()
-                        }) { Text(if (selectedDownloadUrls.size == downloadOptions.size) "取消全选" else "全选", color = Color(0xFF347FD1)) }
+                        }) { Text(if (selectedDownloadUrls.size == downloadOptions.size) "取消全选" else "全选", color = Color(0xFF177E80)) }
                     }
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         items(downloadOptions) { option ->
@@ -929,9 +929,9 @@ fun MediaDetailScreen(
                                 androidx.compose.material.Checkbox(
                                     checked = option.second in selectedDownloadUrls,
                                     onCheckedChange = { checked -> selectedDownloadUrls = if (checked) selectedDownloadUrls + option.second else selectedDownloadUrls - option.second },
-                                    colors = androidx.compose.material.CheckboxDefaults.colors(checkedColor = Color(0xFF347FD1))
+                                    colors = androidx.compose.material.CheckboxDefaults.colors(checkedColor = Color(0xFF177E80))
                                 )
-                                Text(option.first, color = Color(0xFF26364A), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(option.first, color = Color(0xFF253438), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -956,7 +956,7 @@ fun MediaDetailScreen(
                         }
                         if (queued > 0) Toast.makeText(context, "已加入 " + queued + " 个下载任务", Toast.LENGTH_SHORT).show()
                     }
-                }, enabled = selectedDownloadUrls.isNotEmpty()) { Text("确认下载（" + selectedDownloadUrls.size + "）", color = Color(0xFF347FD1)) }
+                }, enabled = selectedDownloadUrls.isNotEmpty()) { Text("确认下载（" + selectedDownloadUrls.size + "）", color = Color(0xFF177E80)) }
             },
             dismissButton = { TextButton(onClick = { showDownloadDialog = false }) { Text("取消", color = Color.Gray) } },
             backgroundColor = Color.White,
@@ -968,7 +968,7 @@ fun MediaDetailScreen(
         AlertDialog(
             onDismissRequest = { showOverviewDialog = false },
             title = {
-                Text("简介", color = Color(0xFF26364A), fontWeight = FontWeight.Bold)
+                Text("简介", color = Color(0xFF253438), fontWeight = FontWeight.Bold)
             },
             text = {
                 Box(
@@ -977,7 +977,7 @@ fun MediaDetailScreen(
                 ) {
                     Text(
                         detail?.overview.orEmpty(),
-                        color = Color(0xFF55515B),
+                        color = Color(0xFF586769),
                         fontSize = 14.sp,
                         lineHeight = 22.sp
                     )
@@ -985,7 +985,7 @@ fun MediaDetailScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showOverviewDialog = false }) {
-                    Text("关闭", color = Color(0xFF347FD1))
+                    Text("关闭", color = Color(0xFF177E80))
                 }
             },
             shape = RoundedCornerShape(22.dp),
@@ -1021,7 +1021,7 @@ fun MediaDetailScreen(
         )
     } else {
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFFF1EFF4)),
+        modifier = modifier.fillMaxSize().background(Color(0xFFF4F6F5)),
         contentPadding = PaddingValues(bottom = 36.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
@@ -1111,14 +1111,14 @@ fun MediaDetailScreen(
                             sourceLoading && sourceLookup?.lines.isNullOrEmpty() -> {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     androidx.compose.material.CircularProgressIndicator(
-                                        modifier = Modifier.size(17.dp), color = Color(0xFF7662A8), strokeWidth = 2.dp
+                                        modifier = Modifier.size(17.dp), color = Color(0xFF177E80), strokeWidth = 2.dp
                                     )
                                     val done = sourceLookup?.let { it.sites.size.coerceAtMost(it.failedSites + it.lines.size) } ?: 0
                                     Text(
                                         if (sourceLookup?.lines?.isNotEmpty() == true)
                                             "已加载 ${sourceLookup?.lines?.map { it.siteName }?.distinct()?.size ?: 0} 个播放源，正在继续查询其他来源…"
                                         else "正在等待首条可播放线路（${sourceCompletedSites}/${sourceTotalSites}）…",
-                                        color = Color(0xFF85818B), fontSize = 12.sp
+                                        color = Color(0xFF849395), fontSize = 12.sp
                                     )
                                 }
                             }
@@ -1164,7 +1164,7 @@ fun MediaDetailScreen(
                                     if (sourceLoading) {
                                         Text(
                                             "已找到 ${sourceNames.size} 个播放源，正在补充查询其他节点（${sourceCompletedSites}/${sourceTotalSites}）",
-                                            color = Color(0xFF85818B), fontSize = 10.sp
+                                            color = Color(0xFF849395), fontSize = 10.sp
                                         )
                                     }
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1251,7 +1251,7 @@ fun MediaDetailScreen(
                                         if (sourceLookup?.lines?.isEmpty() == true)
                                             "已查询 ${sourceLookup?.sites?.size ?: 0} 个订阅节点，暂未获取到可播放线路。"
                                         else "播放源加载完成；失败节点：$failed" + if (unsupported > 0) "，暂不支持：$unsupported" else "",
-                                        color = Color(0xFF85818B), fontSize = 11.sp, lineHeight = 17.sp
+                                        color = Color(0xFF849395), fontSize = 11.sp, lineHeight = 17.sp
                                     )
                                     sourceLookup?.diagnostics.orEmpty().forEach { message ->
                                         Text(message, color = Color(0xFF9A6B55), fontSize = 10.sp, lineHeight = 15.sp)
@@ -1263,7 +1263,7 @@ fun MediaDetailScreen(
                                             sourceLookup = null
                                             selectedPlaybackSource = ""
                                         }.padding(vertical = 6.dp),
-                                        color = Color(0xFF347FD1), fontSize = 12.sp
+                                        color = Color(0xFF177E80), fontSize = 12.sp
                                     )
                                 }
                             }
@@ -1272,11 +1272,11 @@ fun MediaDetailScreen(
 
                 } else if (loading) {
                     androidx.compose.material.CircularProgressIndicator(
-                        modifier = Modifier.size(26.dp), color = Color(0xFF77717F), strokeWidth = 2.dp
+                        modifier = Modifier.size(26.dp), color = Color(0xFF738586), strokeWidth = 2.dp
                     )
-                    Text("正在获取影片详情", color = Color(0xFF85818B), fontSize = 13.sp)
+                    Text("正在获取影片详情", color = Color(0xFF849395), fontSize = 13.sp)
                 } else {
-                    Text(error ?: "详情暂时无法加载", color = Color(0xFF85818B), fontSize = 13.sp)
+                    Text(error ?: "详情暂时无法加载", color = Color(0xFF849395), fontSize = 13.sp)
                 }
             }
         }
@@ -1349,7 +1349,7 @@ private fun DetailHero(
     onShowOverview: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().background(Color(0xFFF1EFF4)),
+        Modifier.fillMaxWidth().background(Color(0xFFF4F6F5)),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         playerContent()
@@ -1364,15 +1364,15 @@ private fun DetailHero(
             ) {
                 Box(
                     Modifier.width(104.dp).height(148.dp).clip(RoundedCornerShape(13.dp))
-                        .background(Color(0xFFE2DEE8))
-                        .border(1.dp, Color(0xFFE5EAF1), RoundedCornerShape(13.dp))
+                        .background(Color(0xFFE3E9E7))
+                        .border(1.dp, Color(0xFFE5EBE9), RoundedCornerShape(13.dp))
                 ) {
                     DetailPhoto(target.posterUrl ?: detail?.posterUrl, Modifier.fillMaxSize())
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
                         detail?.title ?: target.title,
-                        color = Color(0xFF26364A),
+                        color = Color(0xFF253438),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 3,
@@ -1390,12 +1390,12 @@ private fun DetailHero(
                         Text(
                             detail.overview,
                             Modifier.fillMaxWidth().clickable(onClick = onShowOverview),
-                            color = Color(0xFF55515B), fontSize = 12.sp, lineHeight = 18.sp,
+                            color = Color(0xFF586769), fontSize = 12.sp, lineHeight = 18.sp,
                             maxLines = 4, overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             "查看全文", Modifier.clickable(onClick = onShowOverview),
-                            color = Color(0xFF347FD1), fontSize = 11.sp, fontWeight = FontWeight.Medium
+                            color = Color(0xFF177E80), fontSize = 11.sp, fontWeight = FontWeight.Medium
                         )
                     }
                 }
@@ -1450,13 +1450,13 @@ private fun DetailRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVec
         Modifier.size(42.dp).clip(CircleShape).background(Color(0xEFFFFFFF)).border(1.dp, Color.White, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = Color(0xFF34465E), modifier = Modifier.size(21.dp))
+        Icon(icon, contentDescription = null, tint = Color(0xFF344446), modifier = Modifier.size(21.dp))
     }
 }
 
 @Composable
 private fun DetailSectionTitle(title: String) {
-    Text(title, color = Color(0xFF26364A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Text(title, color = Color(0xFF253438), fontSize = 18.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
@@ -1470,14 +1470,14 @@ private fun DetailPhoto(
     val bitmap by produceState<Bitmap?>(DetailImageLoader.cached(url), url) {
         value = DetailImageLoader.load(url)
     }
-    Box(modifier.background(Color(0xFFE2DEE8)), contentAlignment = Alignment.Center) {
+    Box(modifier.background(Color(0xFFE3E9E7)), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
             Image(bitmap!!.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = contentScale)
         } else if (url.isNullOrBlank()) {
-            Text("光幕", color = Color(0xFF85818B), fontSize = 12.sp)
+            Text("光幕", color = Color(0xFF849395), fontSize = 12.sp)
         } else {
             androidx.compose.material.CircularProgressIndicator(
-                modifier = Modifier.size(16.dp), color = Color(0xFF85818B), strokeWidth = 1.5.dp
+                modifier = Modifier.size(16.dp), color = Color(0xFF849395), strokeWidth = 1.5.dp
             )
         }
     }
