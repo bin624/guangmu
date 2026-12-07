@@ -1407,42 +1407,34 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         verticalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
                         item {
-                            PosterSourceCard(
-                                title = "TMDB",
-                                description = "热门电影、剧集与分类榜单；保留自定义 API 地址和 Key",
-                                enabled = tmdbEnabled,
-                                onToggle = {
-                                    if (tmdbEnabled) {
-                                        Toast.makeText(context, "海报数据源至少启用一个", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        tmdbEnabled = true
-                                        doubanEnabled = false
-                                        preferences.edit().putBoolean("tmdb_enabled", true)
-                                            .putBoolean("douban_enabled", false).apply()
-                                        clearHomeWeeklyCache(context)
-                                    }
-                                },
-                                onEdit = { posterEditingSource = "TMDB"; page = "poster_editor" }
-                            )
-                        }
-                        item {
-                            PosterSourceCard(
-                                title = "豆瓣",
-                                description = "电影、华语剧集、全球剧集及综艺周榜",
-                                enabled = doubanEnabled,
-                                onToggle = {
-                                    if (doubanEnabled) {
-                                        Toast.makeText(context, "海报数据源至少启用一个", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        doubanEnabled = true
-                                        tmdbEnabled = false
-                                        preferences.edit().putBoolean("douban_enabled", true)
-                                            .putBoolean("tmdb_enabled", false).apply()
-                                        clearHomeWeeklyCache(context)
-                                    }
-                                },
-                                onEdit = { posterEditingSource = "豆瓣"; page = "poster_editor" }
-                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                PosterSourceCard(
+                                    title = "TMDB", description = "全球影视数据",
+                                    enabled = tmdbEnabled, modifier = Modifier.weight(1f),
+                                    onToggle = {
+                                        if (tmdbEnabled) Toast.makeText(context, "至少保留一个主数据底座", Toast.LENGTH_SHORT).show()
+                                        else {
+                                            tmdbEnabled = true; doubanEnabled = false
+                                            preferences.edit().putBoolean("tmdb_enabled", true).putBoolean("douban_enabled", false).apply()
+                                            clearHomeWeeklyCache(context)
+                                        }
+                                    },
+                                    onEdit = { posterEditingSource = "TMDB"; page = "poster_editor" }
+                                )
+                                PosterSourceCard(
+                                    title = "豆瓣", description = "中文影视榜单",
+                                    enabled = doubanEnabled, modifier = Modifier.weight(1f),
+                                    onToggle = {
+                                        if (doubanEnabled) Toast.makeText(context, "至少保留一个主数据底座", Toast.LENGTH_SHORT).show()
+                                        else {
+                                            doubanEnabled = true; tmdbEnabled = false
+                                            preferences.edit().putBoolean("douban_enabled", true).putBoolean("tmdb_enabled", false).apply()
+                                            clearHomeWeeklyCache(context)
+                                        }
+                                    },
+                                    onEdit = { posterEditingSource = "豆瓣"; page = "poster_editor" }
+                                )
+                            }
                         }
                     }
                 } else {
@@ -1662,11 +1654,10 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                         favorites.put(k, v?.toString() ?: "")
                     }
                     snapshot.put("favorites", favorites)
-                    val resources = org.json.JSONObject()
-                    resourcePrefs.all.filterKeys {
-                        it == "items" || it == "tmdb_enabled" || it == "douban_enabled" ||
-                            it == "tmdb_custom_base" || it == "tmdb_custom_key" || it == "douban_custom_base"
-                    }.forEach { (k, v) -> resources.put(k, v) }
+                    val bookmarksPrefs = context.getSharedPreferences("media_detail_bookmarks", android.content.Context.MODE_PRIVATE)
+                    val bookmarks = org.json.JSONObject()
+                    bookmarksPrefs.all.forEach { (k, v) -> bookmarks.put(k, v?.toString() ?: "") }
+                    snapshot.put("bookmarks", bookmarks)
                     snapshot.put("resources", resources)
                     val endpoint = if (base.endsWith("/guangmu-sync.json")) base else "$base/guangmu-sync.json"
                     val auth = "Basic " + android.util.Base64.encodeToString(
@@ -1692,11 +1683,21 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                             if (data.optInt("version") != 1) error("云端数据版本不兼容")
                             val fav = data.optJSONObject("favorites") ?: org.json.JSONObject()
                             val favEditor = contextPrefs.edit()
-                            for (i in 0 until fav.length()) {
-                                val key = fav.keys().asSequence().firstOrNull { it == fav.keys().asSequence().drop(i).firstOrNull() }
-                                if (key != null) favEditor.putString(key, fav.optString(key))
+                            val favKeys = fav.keys()
+                            while (favKeys.hasNext()) {
+                                val key = favKeys.next()
+                                favEditor.putString(key, fav.optString(key))
                             }
                             favEditor.apply()
+                            val bookmarkPrefs = context.getSharedPreferences("media_detail_bookmarks", android.content.Context.MODE_PRIVATE)
+                            val bookmarkEditor = bookmarkPrefs.edit()
+                            val bookmarkData = data.optJSONObject("bookmarks") ?: org.json.JSONObject()
+                            val bookmarkKeys = bookmarkData.keys()
+                            while (bookmarkKeys.hasNext()) {
+                                val key = bookmarkKeys.next()
+                                bookmarkEditor.putString(key, bookmarkData.optString(key))
+                            }
+                            bookmarkEditor.apply()
                             val cfg = data.optJSONObject("resources") ?: org.json.JSONObject()
                             val editor = resourcePrefs.edit()
                             cfg.keys().forEach { key ->
@@ -1758,21 +1759,27 @@ private fun PosterSourceCard(
     title: String,
     description: String,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
     onToggle: () -> Unit,
     onEdit: () -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(Color.White).padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(description, color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
-            }
-            Text("编辑", Modifier.clip(RoundedCornerShape(9.dp)).background(Color(0xFFEAF1FA)).noRippleClickable(onEdit).padding(horizontal = 13.dp, vertical = 8.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
-            Spacer(Modifier.width(12.dp))
-            SourceToggle(enabled, onToggle)
+    Column(modifier.aspectRatio(0.88f).clip(RoundedCornerShape(19.dp)).background(Color.White)
+        .border(if (enabled) 1.5.dp else 1.dp, if (enabled) Color(0xFF347FD1) else Color(0xFFE8EAF0), RoundedCornerShape(19.dp))
+        .noRippleClickable(onToggle).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center) {
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+            .background(if (enabled) Color(0xFFE4EFFD) else Color(0xFFF0F1F4)), contentAlignment = Alignment.Center) {
+            Text(if (title == "TMDB") "T" else "豆", color = if (enabled) Color(0xFF347FD1) else Color(0xFF788393),
+                fontSize = 23.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(8.dp))
-        Text(if (enabled) "已启用" else "已停用", color = if (enabled) Color(0xFF347FD1) else Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(description, color = Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(9.dp))
+        Text(if (enabled) "当前使用" else "点击启用", color = if (enabled) Color(0xFF347FD1) else Muted, fontSize = 10.sp)
+        Spacer(Modifier.height(5.dp))
+        Text("配置", color = Color(0xFF347FD1), fontSize = 10.sp,
+            modifier = Modifier.noRippleClickable(onEdit).padding(horizontal = 12.dp, vertical = 4.dp))
     }
 }
 
