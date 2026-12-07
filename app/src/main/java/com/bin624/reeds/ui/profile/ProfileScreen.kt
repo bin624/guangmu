@@ -139,7 +139,7 @@ fun ProfileScreen(
             ProfileGroup("") {
                 ProfileRow(Icons.Outlined.History, "历史记录", "自动整理浏览与播放过的影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.HISTORY) }
                 ProfileRow(Icons.Outlined.FavoriteBorder, "我的收藏", "按影片类型自动归类", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.FAVORITES) }
-                ProfileRow(Icons.Outlined.FileDownload, "我的下载", "查看下载任务与本地影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DOWNLOADS) }
+                ProfileRow(Icons.Outlined.FileDownload, "下载管理", "查看下载任务与本地影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DOWNLOADS) }
             }
         }
         item {
@@ -796,7 +796,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var doubanEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("douban_enabled", !preferences.getBoolean("tmdb_enabled", false))) }
     var doubanCustomBase by rememberSaveable { mutableStateOf(preferences.getString("douban_custom_base", "").orEmpty()) }
     var shortDramaBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_base", "https://duanjubaike.cn/drama/list").orEmpty()) }
-    var activeBase by rememberSaveable { mutableStateOf(preferences.getString("active_base", if (preferences.getBoolean("tmdb_enabled", false)) "TMDB" else "豆瓣") ?: "豆瓣") }
+    var activeBase by rememberSaveable { mutableStateOf((preferences.getString("active_base", "") ?: "").takeIf { it == "TMDB" || it == "豆瓣" } ?: if (preferences.getBoolean("tmdb_enabled", false)) "TMDB" else "豆瓣") }
     var shortDramaActiveBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_active_base", "短剧百科") ?: "短剧百科") }
     var posterEditingSource by rememberSaveable { mutableStateOf("豆瓣") }
     var tmdbCustomBase by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_base", "").orEmpty()) }
@@ -2074,17 +2074,17 @@ private fun PosterSourceCard(
 ) {
     Column(modifier.aspectRatio(0.94f).clip(RoundedCornerShape(19.dp)).background(CardWhite)
         .border(if (enabled) 1.5.dp else 1.dp, if (enabled) AppThemeAccent.value else AppOutline, RoundedCornerShape(19.dp))
-        .noRippleClickable(onToggle).padding(12.dp), horizontalAlignment = Alignment.Start,
+        .noRippleClickable(onToggle).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp))
             .background(if (enabled) AccentContainer else FieldSurface), contentAlignment = Alignment.Center) {
             WebsiteFavicon(domain)
         }
         Spacer(Modifier.height(9.dp))
-        Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Text(description, color = Muted, fontSize = 10.sp)
+        Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(description, color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
-        Text(if (enabled) "当前使用" else "点击切换", color = if (enabled) AppThemeAccent.value else Muted, fontSize = 10.sp)
+        Text(if (enabled) "当前使用" else "点击切换", color = if (enabled) AppThemeAccent.value else Muted, fontSize = 10.sp, textAlign = TextAlign.Center)
     }
 }
 
