@@ -203,7 +203,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFFF4F6F5)),
+        modifier = modifier.fillMaxSize().background(Color(0xFFF1EFF4)),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 145.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -211,7 +211,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
         item {
             if (selectedChannel == null) {
                 Box(Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF253438)), contentAlignment = Alignment.Center) {
+                    .background(Color(0xFF26364A)), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         if (loading) {
                             CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.5.dp, color = Color.White)
@@ -259,16 +259,16 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
         }
         if (sources.isNotEmpty()) {
             item {
-                Text("直播源", color = Color(0xFF29383A), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("直播源", color = Color(0xFF302D35), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     sources.forEach { source ->
                         val active = source.id == selectedSource?.id
-                        Text(source.name, color = if (active) Color.White else Color(0xFF657476),
+                        Text(source.name, color = if (active) Color.White else Color(0xFF625E68),
                             fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             modifier = Modifier.clip(RoundedCornerShape(16.dp))
-                                .background(if (active) Color(0xFF177E80) else Color.White)
+                                .background(if (active) Color(0xFF347FD1) else Color.White)
                                 .clickable { selectedSourceId = source.id.toString() }
                                 .padding(horizontal = 13.dp, vertical = 8.dp))
                     }
@@ -281,9 +281,9 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
                     horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     categories.forEach { category ->
                         val active = category == selectedCategory
-                        Text(category, color = if (active) Color.White else Color(0xFF7B898A), fontSize = 11.sp,
+                        Text(category, color = if (active) Color.White else Color(0xFF777482), fontSize = 11.sp,
                             modifier = Modifier.clip(RoundedCornerShape(17.dp))
-                                .background(if (active) Color(0xFF177E80) else Color.White.copy(alpha = 0.9f))
+                                .background(if (active) Color(0xFF347FD1) else Color.White.copy(alpha = 0.9f))
                                 .clickable { selectedCategory = category }
                                 .padding(horizontal = 12.dp, vertical = 8.dp))
                     }
@@ -291,7 +291,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
             }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("频道列表", color = Color(0xFF29383A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("频道列表", color = Color(0xFF29272E), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(7.dp))
                     Text("${visibleChannels.size} 个频道", color = Color(0xFF99949F), fontSize = 10.sp)
                 }
@@ -299,23 +299,23 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
             items(visibleChannels, key = { it.id }) { channel ->
                 val active = selectedChannel?.id == channel.id
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                    .background(if (active) Color(0xFFE7F2F0) else Color.White.copy(alpha = 0.9f))
-                    .border(1.dp, if (active) Color(0xFFB8D9D5) else Color.White, RoundedCornerShape(15.dp))
+                    .background(if (active) Color(0xFFEAF1FA) else Color.White.copy(alpha = 0.9f))
+                    .border(1.dp, if (active) Color(0xFFB8D4F4) else Color.White, RoundedCornerShape(15.dp))
                     .clickable { selectedChannel = channel }.padding(horizontal = 13.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFE7F2F0)),
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFEAF1FA)),
                         contentAlignment = Alignment.Center) {
-                        Text(channel.name.take(3), color = Color(0xFF177E80), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(channel.name.take(3), color = Color(0xFF347FD1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(channel.name, color = Color(0xFF29383A), fontSize = 13.sp,
+                        Text(channel.name, color = Color(0xFF302D35), fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(3.dp))
-                        Text(channel.category, color = Color(0xFF8A9899), fontSize = 10.sp)
+                        Text(channel.category, color = Color(0xFF96919B), fontSize = 10.sp)
                     }
                     Text(if (active) "正在播放" else "播放",
-                        color = if (active) Color(0xFF177E80) else Color(0xFF8A8790),
+                        color = if (active) Color(0xFF347FD1) else Color(0xFF8A8790),
                         fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
