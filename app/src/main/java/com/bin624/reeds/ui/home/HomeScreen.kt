@@ -661,7 +661,7 @@ fun HomeScreen(
                         Spacer(Modifier.height(12.dp))
                         Text("正在加载首页内容", color = AppThemeMutedColor, fontSize = 12.sp)
                     } else if (loadFailed) {
-                        Text("首页内容暂时无法加载", color = Color(0xFF85818B), fontSize = 13.sp)
+                        Text("首页内容暂时无法加载", color = AppThemeMutedColor, fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         Text(
                             "点击重试",
