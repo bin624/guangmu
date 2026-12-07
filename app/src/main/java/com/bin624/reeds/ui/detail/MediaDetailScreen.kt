@@ -1118,7 +1118,7 @@ fun MediaDetailScreen(
                             sourceLoading && sourceLookup?.lines.isNullOrEmpty() -> {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     androidx.compose.material.CircularProgressIndicator(
-                                        modifier = Modifier.size(17.dp), color = Color(0xFF7662A8), strokeWidth = 2.dp
+                                        modifier = Modifier.size(17.dp), color = AppThemeAccent.value, strokeWidth = 2.dp
                                     )
                                     val done = sourceLookup?.let { it.sites.size.coerceAtMost(it.failedSites + it.lines.size) } ?: 0
                                     Text(
@@ -1171,7 +1171,7 @@ fun MediaDetailScreen(
                                     if (sourceLoading) {
                                         Text(
                                             "已找到 ${sourceNames.size} 个播放源，正在补充查询其他节点（${sourceCompletedSites}/${sourceTotalSites}）",
-                                            color = Color(0xFF85818B), fontSize = 10.sp
+                                            color = AppThemeMutedColor, fontSize = 10.sp
                                         )
                                     }
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1183,7 +1183,7 @@ fun MediaDetailScreen(
                                                     .background(AppThemeCardSurface)
                                                     .clickable { playbackSourceManuallySelected = true; selectedPlaybackSource = sourceName }
                                                     .padding(horizontal = 15.dp, vertical = 8.dp),
-                                                color = Color.Black,
+                                                color = AppThemeTextColor,
                                                 fontSize = 12.sp,
                                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                                 maxLines = 1,
@@ -1198,7 +1198,7 @@ fun MediaDetailScreen(
                                                 .background(AppThemeCardSurface)
                                                 .clickable { episodeOrderAscending = !episodeOrderAscending }
                                                 .padding(horizontal = 13.dp, vertical = 7.dp),
-                                            color = Color.Black, fontSize = 11.sp
+                                            color = AppThemeTextColor, fontSize = 11.sp
                                         )
                                     }
                                     if (isVariety && sourceYears.isNotEmpty()) {
@@ -1211,7 +1211,7 @@ fun MediaDetailScreen(
                                                         .background(AppThemeCardSurface)
                                                         .clickable { selectedSourceYear = year }
                                                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                                                    color = Color.Black,
+                                                    color = AppThemeTextColor,
                                                     fontSize = 11.sp,
                                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                                                 )
@@ -1238,7 +1238,7 @@ fun MediaDetailScreen(
                                                     Text(
                                                         displayName,
                                                         Modifier.fillMaxWidth().basicMarquee(),
-                                                        color = Color.Black, fontSize = 11.sp,
+                                                        color = AppThemeTextColor, fontSize = 11.sp,
                                                         maxLines = 1, overflow = TextOverflow.Clip
                                                     )
                                                 }
@@ -1258,7 +1258,7 @@ fun MediaDetailScreen(
                                         if (sourceLookup?.lines?.isEmpty() == true)
                                             "已查询 ${sourceLookup?.sites?.size ?: 0} 个订阅节点，暂未获取到可播放线路。"
                                         else "播放源加载完成；失败节点：$failed" + if (unsupported > 0) "，暂不支持：$unsupported" else "",
-                                        color = Color(0xFF85818B), fontSize = 11.sp, lineHeight = 17.sp
+                                        color = AppThemeMutedColor, fontSize = 11.sp, lineHeight = 17.sp
                                     )
                                     sourceLookup?.diagnostics.orEmpty().forEach { message ->
                                         Text(message, color = Color(0xFF9A6B55), fontSize = 10.sp, lineHeight = 15.sp)
@@ -1281,9 +1281,9 @@ fun MediaDetailScreen(
                     androidx.compose.material.CircularProgressIndicator(
                         modifier = Modifier.size(26.dp), color = AppThemeAccent.value, strokeWidth = 2.dp
                     )
-                    Text("正在获取影片详情", color = Color(0xFF85818B), fontSize = 13.sp)
+                    Text("正在获取影片详情", color = AppThemeMutedColor, fontSize = 13.sp)
                 } else {
-                    Text(error ?: "详情暂时无法加载", color = Color(0xFF85818B), fontSize = 13.sp)
+                    Text(error ?: "详情暂时无法加载", color = AppThemeMutedColor, fontSize = 13.sp)
                 }
             }
         }
@@ -1447,7 +1447,7 @@ private fun DetailActionPill(
     ) {
         Icon(icon, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(7.dp))
-        Text(label, color = Color.Black, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = AppThemeTextColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -1481,10 +1481,10 @@ private fun DetailPhoto(
         if (bitmap != null) {
             Image(bitmap!!.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = contentScale)
         } else if (url.isNullOrBlank()) {
-            Text("光幕", color = Color(0xFF85818B), fontSize = 12.sp)
+            Text("光幕", color = AppThemeMutedColor, fontSize = 12.sp)
         } else {
             androidx.compose.material.CircularProgressIndicator(
-                modifier = Modifier.size(16.dp), color = Color(0xFF85818B), strokeWidth = 1.5.dp
+                modifier = Modifier.size(16.dp), color = AppThemeMutedColor, strokeWidth = 1.5.dp
             )
         }
     }
