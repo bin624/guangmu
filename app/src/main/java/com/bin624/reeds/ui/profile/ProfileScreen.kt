@@ -796,7 +796,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var doubanEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("douban_enabled", !preferences.getBoolean("tmdb_enabled", false))) }
     var doubanCustomBase by rememberSaveable { mutableStateOf(preferences.getString("douban_custom_base", "").orEmpty()) }
     var shortDramaBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_base", "https://duanjubaike.cn/drama/list").orEmpty()) }
-    var activeBase by rememberSaveable { mutableStateOf((preferences.getString("active_base", "") ?: "").takeIf { it == "TMDB" || it == "豆瓣" } ?: if (preferences.getBoolean("tmdb_enabled", false)) "TMDB" else "豆瓣") }
+    var activeBase by rememberSaveable { mutableStateOf(if (preferences.getBoolean("tmdb_enabled", false) && !preferences.getBoolean("douban_enabled", false)) "TMDB" else "豆瓣") }
     var shortDramaActiveBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_active_base", "短剧百科") ?: "短剧百科") }
     var posterEditingSource by rememberSaveable { mutableStateOf("豆瓣") }
     var tmdbCustomBase by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_base", "").orEmpty()) }
@@ -879,10 +879,15 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     LaunchedEffect(Unit) {
         if (tmdbEnabled && doubanEnabled) {
             tmdbEnabled = false
-            preferences.edit().putBoolean("tmdb_enabled", false).apply()
+            doubanEnabled = true
+            activeBase = "豆瓣"
+            preferences.edit().putBoolean("tmdb_enabled", false).putBoolean("douban_enabled", true).putString("active_base", "豆瓣").apply()
         } else if (!tmdbEnabled && !doubanEnabled) {
             doubanEnabled = true
-            preferences.edit().putBoolean("douban_enabled", true).apply()
+            activeBase = "豆瓣"
+            preferences.edit().putBoolean("douban_enabled", true).putString("active_base", "豆瓣").apply()
+        } else {
+            activeBase = if (tmdbEnabled) "TMDB" else "豆瓣"
         }
     }
 
