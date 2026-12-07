@@ -6,6 +6,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.bin624.reeds.ui.profile.AppThemePageBackground
+import com.bin624.reeds.ui.profile.AppThemeDark
 
 private const val DEFAULT_DRAMA_BASE = "https://duanjubaike.cn/drama/list"
 
@@ -58,6 +60,9 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
             }
         },
         update = { webView ->
+            if (Build.VERSION.SDK_INT >= 29) {
+                webView.settings.forceDark = if (AppThemeDark.value) WebSettings.FORCE_DARK_ON else WebSettings.FORCE_DARK_OFF
+            }
             if (webView.url != baseUrl) webView.loadUrl(baseUrl)
         },
         onRelease = { webView ->
