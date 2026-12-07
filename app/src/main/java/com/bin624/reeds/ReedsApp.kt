@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
@@ -67,7 +68,7 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-private val PageBackground = Color(0xFFF1EFF4)
+private val PageBackground = Color(0xFFF4F6F5)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -102,7 +103,7 @@ fun ReedsApp() {
     SideEffect {
         view.context.findActivity()?.let { activity ->
             val controller = WindowCompat.getInsetsController(activity.window, view)
-            controller.isAppearanceLightStatusBars = detailStack.isEmpty() && !liveFullscreen
+            controller.isAppearanceLightStatusBars = detailStack.isEmpty() && !liveFullscreen && pagerState.currentPage != 2
             activity.window.statusBarColor =
                 if (detailStack.isNotEmpty() && !immersiveDetailPlayer) android.graphics.Color.BLACK
                 else android.graphics.Color.TRANSPARENT
@@ -291,24 +292,45 @@ private fun AppTopBar(
         1 -> "直播"
         else -> "我的"
     }
-    Row(
+    val isProfile = page == 2
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .height(54.dp)
-            .hazeEffect(
-                state = hazeState,
-                style = HazeStyle(
-                    backgroundColor = Color.Transparent,
-                    tints = listOf(HazeTint(PageBackground.copy(alpha = 0.045f))),
-                    blurRadius = 12.dp,
-                    noiseFactor = 0.03f
-                )
+            .background(
+                if (isProfile) Brush.verticalGradient(listOf(Color(0xFF25B8B7), Color(0xFF0F7478)))
+                else Brush.verticalGradient(listOf(PageBackground, PageBackground))
             )
-            .padding(horizontal = 22.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .statusBarsPadding()
+            .height(if (isProfile) 94.dp else 54.dp)
+            .then(
+                if (isProfile) Modifier
+                else Modifier.hazeEffect(
+                    state = hazeState,
+                    style = HazeStyle(
+                        backgroundColor = Color.Transparent,
+                        tints = listOf(HazeTint(PageBackground.copy(alpha = 0.045f))),
+                        blurRadius = 12.dp,
+                        noiseFactor = 0.03f
+                    )
+                )
+            ),
+        contentAlignment = if (isProfile) Alignment.BottomStart else Alignment.CenterStart
     ) {
-        Text(title, color = Color(0xFF24232A), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 22.dp)
+                .padding(bottom = if (isProfile) 15.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isProfile) 3.dp else 0.dp)
+        ) {
+            Text(
+                title,
+                color = if (isProfile) Color.White else Color(0xFF253438),
+                fontSize = if (isProfile) 25.sp else 22.sp,
+                fontWeight = FontWeight.Bold
+            )
+            if (isProfile) {
+                Text("管理观影记录、下载与资源配置", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
+            }
+        }
     }
 }
 
@@ -340,7 +362,7 @@ private fun LiquidGlassSearchButton(
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.size(22.dp)) {
-            val tint = Color(0xFF343640)
+            val tint = Color(0xFF344446)
             val stroke = Stroke(
                 width = 1.9.dp.toPx(),
                 cap = androidx.compose.ui.graphics.StrokeCap.Round
