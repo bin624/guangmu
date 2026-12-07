@@ -528,7 +528,7 @@ private fun MediaLibraryCollection(
                 items(visible, key = { it.mediaType + "_" + it.id }) { item ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
-                            .background(CardWhite).border(1.dp, Color(0xFFE8EEF5), RoundedCornerShape(17.dp))
+                            .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(17.dp))
                             .clickable(enabled = prefix == "history_" && onOpenMedia != null) {
                                 onOpenMedia?.invoke(
                                     MediaDetailTarget(
@@ -551,9 +551,9 @@ private fun MediaLibraryCollection(
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(item.title, color = Color(0xFF26364A), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(item.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(listOf(mediaCategory(item), item.year, item.episode).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = Color(0xFF8998AA), fontSize = 11.sp)
+                                color = Muted, fontSize = 11.sp)
                             if (prefix == "history_" && item.playbackDuration > 0L) {
                                 val progress = (item.playbackPosition.toFloat() / item.playbackDuration.toFloat()).coerceIn(0f, 1f)
                                 androidx.compose.material.LinearProgressIndicator(
@@ -653,7 +653,7 @@ private fun ConfigTab(
     val activeColor = AppThemeAccent.value
     Row(
         modifier.height(44.dp).clip(RoundedCornerShape(18.dp))
-            .background(if (selected) activeColor else Color(0xFFFAF9FC))
+            .background(if (selected) activeColor else FieldSurface)
             .noRippleClickable(onClick)
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.Center,
@@ -754,7 +754,7 @@ private fun ProfileRow(icon: ImageVector, title: String, subtitle: String, accen
             Spacer(Modifier.height(3.dp))
             Text(subtitle, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text("›", color = Color(0xFFB0ABB5), fontSize = 23.sp, fontWeight = FontWeight.Light)
+        Text("›", color = Muted, fontSize = 23.sp, fontWeight = FontWeight.Light)
     }
 }
 
@@ -1034,7 +1034,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         else page = when (page) { "editor", "poster_editor" -> "list"; "node_config" -> "nodes"; "nodes" -> "list"; else -> "list" }
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFFF0EFF5)).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(PageBg).statusBarsPadding()) {
         if (page == "list") {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
@@ -1044,7 +1044,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape)
                         .background(CardWhite).noRippleClickable(onBack),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color(0xFF202027), modifier = Modifier.size(21.dp)) }
+                ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(10.dp))
                 Text(when (mode) { "poster" -> "数据底座"; "rules" -> "规则仓库"; else -> "数据管理" }, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
@@ -1085,7 +1085,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             page = when (page) { "editor", "poster_editor" -> "list"; "node_config" -> "nodes"; "nodes" -> "list"; else -> "list" }
                         },
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color(0xFF202027), modifier = Modifier.size(23.dp)) }
+                ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(23.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Text(
                     when (page) {
@@ -1586,7 +1586,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(17.dp))) {
                                 Row(
                                     Modifier.align(Alignment.CenterEnd).width(actionWidth).height(72.dp)
-                                        .background(Color(0xFFE8EDF4)),
+                                        .background(FieldSurface),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceEvenly
                                 ) {
@@ -1608,7 +1608,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     Modifier.fillMaxWidth().graphicsLayer { translationX = swipeOffset.value; alpha = 1f }
                                         .clip(if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
                                         .background(CardWhite)
-                                        .border(1.dp, Color(0xFFF0F2F6), if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
+                                        .border(1.dp, AppOutline, if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
                                         .pointerInput(item.id) {
                                             detectHorizontalDragGestures(
                                                 onHorizontalDrag = { change, amount ->
@@ -1645,7 +1645,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                                 .padding(horizontal = 12.dp, vertical = 7.dp))
                                         Spacer(Modifier.width(10.dp))
                                         val toggleShape = RoundedCornerShape(50)
-                                            val toggleColor = if (item.enabled) AppThemeAccent.value else Color(0xFFD5D9E1)
+                                            val toggleColor = if (item.enabled) AppThemeAccent.value else AppOutline
                                             Box(
                                                 Modifier.width(42.dp).height(24.dp).clip(toggleShape).background(toggleColor)
                                                     .noRippleClickable {
@@ -1936,7 +1936,7 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                     .noRippleClickable { sync(true) }.padding(vertical = 14.dp), color = Color.White,
                     textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(if (busy) "处理中…" else "从云端恢复", Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
-                    .background(if (busy) Color(0xFFB7C5D8) else Color(0xFFE8EEF6))
+                    .background(if (busy) Color(0xFFB7C5D8) else FieldSurface)
                     .noRippleClickable { sync(false) }.padding(vertical = 14.dp), color = if (busy) Color.White else Ink,
                     textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -1989,7 +1989,7 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
                             accent = hex; prefs.edit().putString("theme_accent", hex).apply(); AppThemeAccent.value = Color(android.graphics.Color.parseColor("#$hex"))
                         }) {
                             Box(Modifier.size(30.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor("#$hex")))
-                                .border(if (accent == hex) 3.dp else 0.dp, if (accent == hex) Color(0xFF25262B) else Color.Transparent, CircleShape))
+                                .border(if (accent == hex) 3.dp else 0.dp, if (accent == hex) Ink else Color.Transparent, CircleShape))
                             Spacer(Modifier.height(5.dp))
                             Text(label, color = Muted, fontSize = 9.sp)
                         }
