@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -793,6 +795,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var tmdbEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("tmdb_enabled", false)) }
     var doubanEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("douban_enabled", true)) }
     var doubanCustomBase by rememberSaveable { mutableStateOf(preferences.getString("douban_custom_base", "").orEmpty()) }
+    var shortDramaBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_base", "https://duanjubaike.cn/drama/list").orEmpty()) }
+    var activeBase by rememberSaveable { mutableStateOf(if (preferences.getBoolean("tmdb_enabled", false)) "TMDB" else "豆瓣") }
     var posterEditingSource by rememberSaveable { mutableStateOf("豆瓣") }
     var tmdbCustomBase by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_base", "").orEmpty()) }
     var tmdbCustomKey by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_key", "").orEmpty()) }
@@ -1100,9 +1104,13 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 ) {
                     item {
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CardWhite).padding(15.dp)) {
-                            Text(if (posterEditingSource == "TMDB") "TMDB 数据源" else "豆瓣周榜数据源", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(when (posterEditingSource) { "TMDB" -> "TMDB 数据源"; "豆瓣" -> "豆瓣周榜数据源"; else -> "短剧百科数据源" }, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(10.dp))
-                            if (posterEditingSource == "TMDB") {
+                            if (posterEditingSource == "短剧百科") {
+                                Text("短剧页面将从这里读取网站内容。", color = Muted, fontSize = 11.sp)
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput("短剧网站地址", shortDramaBase, { shortDramaBase = it }, "https://duanjubaike.cn/drama/list")
+                            } else if (posterEditingSource == "TMDB") {
                                 Text("默认使用光幕内置 TMDB 服务；填写自定义地址后优先使用自定义服务。", color = Muted, fontSize = 11.sp)
                                 Spacer(Modifier.height(10.dp))
                                 ConfigInput("API / 中转地址", tmdbCustomBase, { tmdbCustomBase = it }, "例如：https://api.example.com/3")
@@ -1120,10 +1128,11 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             Text("取消", Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(CardWhite).noRippleClickable { page = "list" }.padding(vertical = 13.dp), color = Muted, textAlign = TextAlign.Center)
                             Text("保存设置", Modifier.weight(1f).clip(RoundedCornerShape(13.dp)).background(AppThemeAccent.value).noRippleClickable {
                                 preferences.edit().putString("tmdb_custom_base", tmdbCustomBase.trim()).putString("tmdb_custom_key", tmdbCustomKey.trim())
-                                    .putString("douban_custom_base", doubanCustomBase.trim()).apply()
+                                    .putString("douban_custom_base", doubanCustomBase.trim())
+                                    .putString("short_drama_base", shortDramaBase.trim().ifBlank { "https://duanjubaike.cn/drama/list" }).apply()
                                 page = "list"
                                 if (posterEditingSource == "TMDB") startTmdbConfigTest(tmdbCustomBase, tmdbCustomKey)
-                                else Toast.makeText(context, "海报数据源设置已保存", Toast.LENGTH_SHORT).show()
+                                else Toast.makeText(context, "数据底座设置已保存", Toast.LENGTH_SHORT).show()
                             }.padding(vertical = 13.dp), color = Color.White, textAlign = TextAlign.Center)
                         }
                     }
@@ -1475,37 +1484,71 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             "list" -> {
                 if (selectedTab == "海报") {
                     LazyColumn(
-                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 36.dp),
-                        verticalArrangement = Arrangement.spacedBy(11.dp)
+                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 38.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        item {
+                            Text("正剧底座", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(start = 2.dp, bottom = 2.dp))
+                        }
                         item {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 PosterSourceCard(
-                                    title = "TMDB", description = "全球影视数据",
-                                    enabled = tmdbEnabled, modifier = Modifier.weight(1f),
+                                    title = "TMDB", description = "全球影视数据", domain = "themoviedb.org",
+                                    enabled = activeBase == "TMDB", modifier = Modifier.weight(1f),
                                     onToggle = {
-                                        if (tmdbEnabled) Toast.makeText(context, "至少保留一个主数据底座", Toast.LENGTH_SHORT).show()
-                                        else {
-                                            tmdbEnabled = true; doubanEnabled = false
-                                            preferences.edit().putBoolean("tmdb_enabled", true).putBoolean("douban_enabled", false).apply()
-                                            clearHomeWeeklyCache(context)
-                                        }
+                                        activeBase = "TMDB"
+                                        tmdbEnabled = true; doubanEnabled = false
+                                        preferences.edit().putBoolean("tmdb_enabled", true).putBoolean("douban_enabled", false).apply()
+                                        clearHomeWeeklyCache(context)
                                     },
                                     onEdit = { posterEditingSource = "TMDB"; page = "poster_editor" }
                                 )
                                 PosterSourceCard(
-                                    title = "豆瓣", description = "中文影视榜单",
-                                    enabled = doubanEnabled, modifier = Modifier.weight(1f),
+                                    title = "豆瓣", description = "中文影视榜单", domain = "douban.com",
+                                    enabled = activeBase == "豆瓣", modifier = Modifier.weight(1f),
                                     onToggle = {
-                                        if (doubanEnabled) Toast.makeText(context, "至少保留一个主数据底座", Toast.LENGTH_SHORT).show()
-                                        else {
-                                            doubanEnabled = true; tmdbEnabled = false
-                                            preferences.edit().putBoolean("douban_enabled", true).putBoolean("tmdb_enabled", false).apply()
-                                            clearHomeWeeklyCache(context)
-                                        }
+                                        activeBase = "豆瓣"
+                                        doubanEnabled = true; tmdbEnabled = false
+                                        preferences.edit().putBoolean("douban_enabled", true).putBoolean("tmdb_enabled", false).apply()
+                                        clearHomeWeeklyCache(context)
                                     },
                                     onEdit = { posterEditingSource = "豆瓣"; page = "poster_editor" }
                                 )
+                            }
+                        }
+                        item {
+                            Text("短剧底座", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(start = 2.dp, top = 5.dp, bottom = 2.dp))
+                        }
+                        item {
+                            Row(Modifier.fillMaxWidth()) {
+                                PosterSourceCard(
+                                    title = "短剧百科", description = "短剧作品与分类", domain = "duanjubaike.cn",
+                                    enabled = activeBase == "短剧百科", modifier = Modifier.weight(1f),
+                                    onToggle = {
+                                        activeBase = "短剧百科"
+                                        preferences.edit().putString("short_drama_base", shortDramaBase.trim().ifBlank { "https://duanjubaike.cn/drama/list" }).apply()
+                                    },
+                                    onEdit = { posterEditingSource = "短剧百科"; page = "poster_editor" }
+                                )
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                        item {
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp)).background(CardWhite)
+                                    .border(1.dp, AppOutline, RoundedCornerShape(17.dp))
+                                    .noRippleClickable { posterEditingSource = activeBase; page = "poster_editor" }
+                                    .padding(horizontal = 15.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(Modifier.size(38.dp).clip(CircleShape).background(AccentContainer), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.Add, contentDescription = null, tint = AppThemeAccent.value, modifier = Modifier.size(21.dp))
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                Text(activeBase + " 配置", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Text("›", color = Muted, fontSize = 24.sp, fontWeight = FontWeight.Light)
                             }
                         }
                     }
