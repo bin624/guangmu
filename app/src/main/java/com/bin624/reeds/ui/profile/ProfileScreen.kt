@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.MenuBook
@@ -242,7 +243,7 @@ fun ProfileDestinationScreen(
                     Modifier.size(40.dp).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape)
                         .noRippleClickable { if (destination == ProfileDestination.SETTINGS && cachePage) cachePage = false else onBack() },
                     contentAlignment = Alignment.Center
-                ) { Text("‹", color = Ink, fontSize = 27.sp) }
+                ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(12.dp))
                 Text(if (destination == ProfileDestination.SETTINGS && cachePage) "缓存管理" else if (selectedPlaylist.isNotEmpty() && destination == ProfileDestination.PLAYLISTS) selectedPlaylist else destination.title,
                     color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
@@ -1063,20 +1064,20 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable(onBack),
+                    Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable(onBack),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(10.dp))
                 Text(when (mode) { "poster" -> "数据底座"; "rules" -> "规则仓库"; else -> "数据管理" }, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 if (mode != "poster" && (selectedTab == "订阅" || selectedTab == "直播")) {
-                    Box(Modifier.size(38.dp).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable {
+                    Box(Modifier.size(38.dp).clip(CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable {
                         importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
-                    }, contentAlignment = Alignment.Center) { Text("⇧", color = Ink, fontSize = 19.sp) }
+                    }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.FileUpload, contentDescription = "导入", tint = Ink, modifier = Modifier.size(21.dp)) }
                     Spacer(Modifier.width(6.dp))
                     Box(Modifier.size(38.dp).clip(CircleShape).background(CardWhite).noRippleClickable {
                         exportLauncher.launch(if (selectedTab == "直播") "光幕-直播源.json" else "光幕-订阅源.json")
-                    }, contentAlignment = Alignment.Center) { Text("⇩", color = Ink, fontSize = 19.sp) }
+                    }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.FileDownload, contentDescription = "导出", tint = Ink, modifier = Modifier.size(21.dp)) }
                     Spacer(Modifier.width(6.dp))
                     Box(
                         Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable { openTabDialog(selectedTab) },

@@ -16,7 +16,7 @@ class MainActivity : ComponentActivity() {
         val splashStartedAt = android.os.SystemClock.elapsedRealtime()
         val splashScreen = installSplashScreen()
         splashScreen.setKeepOnScreenCondition {
-            android.os.SystemClock.elapsedRealtime() - splashStartedAt < 800L
+            android.os.SystemClock.elapsedRealtime() - splashStartedAt < 500L
         }
         super.onCreate(savedInstanceState)
 
