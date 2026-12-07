@@ -46,6 +46,13 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.bin624.reeds.ui.profile.AppThemeDark
+import com.bin624.reeds.ui.profile.AppThemeAccent
+import com.bin624.reeds.ui.profile.AppThemePageBackground
+import com.bin624.reeds.ui.profile.AppThemeCardSurface
+import com.bin624.reeds.ui.profile.AppThemeTextColor
+import com.bin624.reeds.ui.profile.AppThemeMutedColor
+import com.bin624.reeds.ui.profile.AppThemeAccentContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -203,7 +210,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFFF1EFF4)),
+        modifier = modifier.fillMaxSize().background(AppThemePageBackground),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 145.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -264,11 +271,11 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     sources.forEach { source ->
                         val active = source.id == selectedSource?.id
-                        Text(source.name, color = if (active) Color.White else Color(0xFF625E68),
+                        Text(source.name, color = if (active) Color.White else AppThemeMutedColor,
                             fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             maxLines = 1,
                             modifier = Modifier.clip(RoundedCornerShape(16.dp))
-                                .background(if (active) Color(0xFF347FD1) else Color.White)
+                                .background(if (active) AppThemeAccent.value else Color.White)
                                 .clickable { selectedSourceId = source.id.toString() }
                                 .padding(horizontal = 13.dp, vertical = 8.dp))
                     }
@@ -281,9 +288,9 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
                     horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     categories.forEach { category ->
                         val active = category == selectedCategory
-                        Text(category, color = if (active) Color.White else Color(0xFF777482), fontSize = 11.sp,
+                        Text(category, color = if (active) Color.White else AppThemeMutedColor, fontSize = 11.sp,
                             modifier = Modifier.clip(RoundedCornerShape(17.dp))
-                                .background(if (active) Color(0xFF347FD1) else Color.White.copy(alpha = 0.9f))
+                                .background(if (active) AppThemeAccent.value else Color.White.copy(alpha = 0.9f))
                                 .clickable { selectedCategory = category }
                                 .padding(horizontal = 12.dp, vertical = 8.dp))
                     }
@@ -299,13 +306,13 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
             items(visibleChannels, key = { it.id }) { channel ->
                 val active = selectedChannel?.id == channel.id
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
-                    .background(if (active) Color(0xFFEAF1FA) else Color.White.copy(alpha = 0.9f))
-                    .border(1.dp, if (active) Color(0xFFB8D4F4) else Color.White, RoundedCornerShape(15.dp))
+                    .background(if (active) AppThemeAccentContainer else Color.White.copy(alpha = 0.9f))
+                    .border(1.dp, if (active) AppThemeAccent.value.copy(alpha = 0.45f) else Color.White, RoundedCornerShape(15.dp))
                     .clickable { selectedChannel = channel }.padding(horizontal = 13.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFEAF1FA)),
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(AppThemeAccentContainer),
                         contentAlignment = Alignment.Center) {
-                        Text(channel.name.take(3), color = Color(0xFF347FD1), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(channel.name.take(3), color = AppThemeAccent.value, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(11.dp))
                     Column(Modifier.weight(1f)) {
@@ -315,7 +322,7 @@ fun LiveScreen(modifier: Modifier = Modifier, isActive: Boolean = true, onFullsc
                         Text(channel.category, color = Color(0xFF96919B), fontSize = 10.sp)
                     }
                     Text(if (active) "正在播放" else "播放",
-                        color = if (active) Color(0xFF347FD1) else Color(0xFF8A8790),
+                        color = if (active) AppThemeAccent.value else Color(0xFF8A8790),
                         fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
