@@ -50,6 +50,7 @@ import com.bin624.reeds.ui.detail.MediaDetailScreen
 import com.bin624.reeds.ui.detail.MediaDetailTarget
 import com.bin624.reeds.ui.home.HomeScreen
 import com.bin624.reeds.ui.live.LiveScreen
+import com.bin624.reeds.ui.profile.AppThemeDark
 import com.bin624.reeds.ui.profile.ProfileScreen
 import com.bin624.reeds.ui.profile.ProfileDestination
 import com.bin624.reeds.ui.profile.ProfileDestinationScreen
@@ -72,7 +73,7 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-private val PageBackground = Color(0xFFF1EFF4)
+private val PageBackground: Color get() = if (AppThemeDark.value) Color(0xFF111217) else Color(0xFFF1EFF4)
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -318,7 +319,7 @@ private fun AppTopBar(
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = Color(0xFF24232A), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = if (AppThemeDark.value) Color(0xFFF1F2F5) else Color(0xFF24232A), fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
 }
 
