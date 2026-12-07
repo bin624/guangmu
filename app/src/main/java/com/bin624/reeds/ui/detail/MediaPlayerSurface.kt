@@ -493,7 +493,7 @@ internal fun MediaPlayerSurface(
                         }
                         if (episodes.isEmpty()) {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text("当前播放源没有提供可选剧集", color = Color(0xFFD1DDDA), fontSize = 14.sp)
+                                Text("当前播放源没有提供可选剧集", color = Color(0xFFD2D7E0), fontSize = 14.sp)
                             }
                         } else {
                             LazyVerticalGrid(
@@ -508,7 +508,7 @@ internal fun MediaPlayerSurface(
                                             .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(8.dp))
                                             .background(
-                                                if (index == currentEpisodeIndex) Color(0xFF2B4648)
+                                                if (index == currentEpisodeIndex) Color(0xFF34445D)
                                                 else Color(0xFF292D36)
                                             )
                                             .clickable {
@@ -520,7 +520,7 @@ internal fun MediaPlayerSurface(
                                     ) {
                                         Text(
                                             item.first,
-                                            color = if (index == currentEpisodeIndex) Color.White else Color(0xFFD1DDDA),
+                                            color = if (index == currentEpisodeIndex) Color.White else Color(0xFFD2D7E0),
                                             fontSize = 12.sp,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
@@ -581,7 +581,7 @@ private fun PlayerProgressBar(
     val safeDuration = duration.coerceAtLeast(1L)
     val fraction = (position.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
     val latestPosition by rememberUpdatedState(position)
-    val blue = Color(0xFF177E80)
+    val blue = Color(0xFF2196F3)
     BoxWithConstraints(
         modifier = modifier.height(26.dp)
             .pointerInput(safeDuration) {
