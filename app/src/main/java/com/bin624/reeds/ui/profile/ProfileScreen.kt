@@ -1651,12 +1651,12 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                     val snapshot = org.json.JSONObject().put("version", 1).put("updatedAt", System.currentTimeMillis())
                     val favorites = org.json.JSONObject()
                     contextPrefs.all.filterKeys { it.startsWith("favorite_") }.forEach { (k, v) ->
-                        favorites.put(k, v?.toString() ?: "")
+                        favorites.put(k, v)
                     }
                     snapshot.put("favorites", favorites)
                     val bookmarksPrefs = context.getSharedPreferences("media_detail_bookmarks", android.content.Context.MODE_PRIVATE)
                     val bookmarks = org.json.JSONObject()
-                    bookmarksPrefs.all.forEach { (k, v) -> bookmarks.put(k, v?.toString() ?: "") }
+                    bookmarksPrefs.all.forEach { (k, v) -> bookmarks.put(k, v) }
                     snapshot.put("bookmarks", bookmarks)
                     snapshot.put("resources", resources)
                     val endpoint = if (base.endsWith("/guangmu-sync.json")) base else "$base/guangmu-sync.json"
@@ -1686,7 +1686,13 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                             val favKeys = fav.keys()
                             while (favKeys.hasNext()) {
                                 val key = favKeys.next()
-                                favEditor.putString(key, fav.optString(key))
+                                when (val value = fav.get(key)) {
+                                    is Boolean -> favEditor.putBoolean(key, value)
+                                    is Int -> favEditor.putInt(key, value)
+                                    is Long -> favEditor.putLong(key, value)
+                                    is Float -> favEditor.putFloat(key, value)
+                                    else -> favEditor.putString(key, value.toString())
+                                }
                             }
                             favEditor.apply()
                             val bookmarkPrefs = context.getSharedPreferences("media_detail_bookmarks", android.content.Context.MODE_PRIVATE)
@@ -1695,7 +1701,13 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                             val bookmarkKeys = bookmarkData.keys()
                             while (bookmarkKeys.hasNext()) {
                                 val key = bookmarkKeys.next()
-                                bookmarkEditor.putString(key, bookmarkData.optString(key))
+                                when (val value = bookmarkData.get(key)) {
+                                    is Boolean -> bookmarkEditor.putBoolean(key, value)
+                                    is Int -> bookmarkEditor.putInt(key, value)
+                                    is Long -> bookmarkEditor.putLong(key, value)
+                                    is Float -> bookmarkEditor.putFloat(key, value)
+                                    else -> bookmarkEditor.putString(key, value.toString())
+                                }
                             }
                             bookmarkEditor.apply()
                             val cfg = data.optJSONObject("resources") ?: org.json.JSONObject()
