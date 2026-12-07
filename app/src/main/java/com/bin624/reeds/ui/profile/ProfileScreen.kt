@@ -1988,31 +1988,49 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun WebsiteFavicon(domain: String) {
+    val bitmap by produceState<android.graphics.Bitmap?>(null, domain) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = java.net.URL("https://www.google.com/s2/favicons?domain=$domain&sz=128")
+                    .openConnection() as java.net.HttpURLConnection
+                connection.connectTimeout = 5000
+                connection.readTimeout = 5000
+                try { connection.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) } }
+                finally { connection.disconnect() }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(bitmap!!.asImageBitmap(), contentDescription = "$domain 网站图标", modifier = Modifier.size(42.dp))
+    } else {
+        Icon(Icons.Outlined.Language, contentDescription = null, tint = AppThemeAccent.value, modifier = Modifier.size(34.dp))
+    }
+}
+
+@Composable
 private fun PosterSourceCard(
     title: String,
     description: String,
+    domain: String,
     enabled: Boolean,
     modifier: Modifier = Modifier,
     onToggle: () -> Unit,
     onEdit: () -> Unit
 ) {
-    Column(modifier.aspectRatio(0.88f).clip(RoundedCornerShape(19.dp)).background(CardWhite)
+    Column(modifier.aspectRatio(0.94f).clip(RoundedCornerShape(19.dp)).background(CardWhite)
         .border(if (enabled) 1.5.dp else 1.dp, if (enabled) AppThemeAccent.value else AppOutline, RoundedCornerShape(19.dp))
         .noRippleClickable(onToggle).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(15.dp))
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp))
             .background(if (enabled) AccentContainer else FieldSurface), contentAlignment = Alignment.Center) {
-            Text(if (title == "TMDB") "T" else "豆", color = if (enabled) AppThemeAccent.value else Muted,
-                fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            WebsiteFavicon(domain)
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(9.dp))
         Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         Text(description, color = Muted, fontSize = 10.sp)
-        Spacer(Modifier.height(9.dp))
-        Text(if (enabled) "当前使用" else "点击启用", color = if (enabled) AppThemeAccent.value else Muted, fontSize = 10.sp)
-        Spacer(Modifier.height(5.dp))
-        Text("配置", color = AppThemeAccent.value, fontSize = 10.sp,
-            modifier = Modifier.noRippleClickable(onEdit).padding(horizontal = 12.dp, vertical = 4.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(if (enabled) "当前使用" else "点击切换", color = if (enabled) AppThemeAccent.value else Muted, fontSize = 10.sp)
     }
 }
 
