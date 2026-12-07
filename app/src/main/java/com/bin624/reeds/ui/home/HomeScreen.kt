@@ -509,14 +509,14 @@ fun HomeScreen(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize().background(Color(0xFFF4F6F5))) {
+    BoxWithConstraints(modifier.fillMaxSize().background(Color(0xFFF1EFF4))) {
         val cardWidth = minOf(maxWidth * (0.68f * 2f / 3f), 265.dp * (2f / 3f))
         val cardHeight = cardWidth * 1.5f
         val stageHeight = maxOf(cardHeight * 1.18f, 350.dp)
 
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-20).dp.toPx() }.pullRefresh(pullRefreshState)) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().background(Color(0xFFF4F6F5)),
+            modifier = Modifier.fillMaxSize().background(Color(0xFFF1EFF4)),
             contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -587,14 +587,14 @@ fun HomeScreen(
                                     Modifier.width(if (selected) 26.dp else 9.dp)
                                         .height(9.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF253438).copy(alpha = if (selected) 0.24f else 0.34f))
+                                        .background(Color(0xFF24242A).copy(alpha = if (selected) 0.24f else 0.34f))
                                         .clickable { page = index; timerResetKey++ }
                                 ) {
                                     if (selected) {
                                         Box(
                                             Modifier.fillMaxWidth(progress.value).fillMaxHeight()
                                                 .clip(CircleShape)
-                                                .background(Color(0xFF253438))
+                                                .background(Color(0xFF24242A))
                                         )
                                     }
                                 }
@@ -613,7 +613,7 @@ fun HomeScreen(
                         ) {
                             Text(
                                 section.title,
-                                color = Color(0xFF253438),
+                                color = Color(0xFF24242A),
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f)
@@ -650,12 +650,12 @@ fun HomeScreen(
                         androidx.compose.material.CircularProgressIndicator(
                             modifier = Modifier.size(34.dp),
                             strokeWidth = 3.dp,
-                            color = Color(0xFF738586)
+                            color = Color(0xFF77717F)
                         )
                         Spacer(Modifier.height(12.dp))
-                        Text("正在加载首页内容", color = Color(0xFF849395), fontSize = 12.sp)
+                        Text("正在加载首页内容", color = Color(0xFF85818B), fontSize = 12.sp)
                     } else if (loadFailed) {
-                        Text("首页内容暂时无法加载", color = Color(0xFF849395), fontSize = 13.sp)
+                        Text("首页内容暂时无法加载", color = Color(0xFF85818B), fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
                         Text(
                             "点击重试",
@@ -663,7 +663,7 @@ fun HomeScreen(
                                 .background(Color.White.copy(alpha = 0.8f))
                                 .clickable { startWeeklyRefresh(true) }
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
-                            color = Color(0xFF586769), fontSize = 12.sp
+                            color = Color(0xFF55515B), fontSize = 12.sp
                         )
                     }
                 }
@@ -788,7 +788,7 @@ private fun RankingPoster(item: DoubanTitle, onClick: () -> Unit) {
         if (posterBitmap != null) {
             Text(
                 item.title,
-                color = Color(0xFF29383A),
+                color = Color(0xFF29272E),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
