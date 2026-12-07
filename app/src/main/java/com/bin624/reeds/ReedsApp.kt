@@ -262,7 +262,8 @@ fun ReedsApp() {
             ProfileDestinationScreen(
                 destination = destination,
                 onBack = { profileDestination = "" },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize()
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
                 onOpenMedia = { target -> detailStack = detailStack + target }
             )
         }
@@ -281,6 +282,7 @@ fun ReedsApp() {
                 initialQuery = searchInitialQuery,
                 isActive = detailStack.isEmpty(),
                 modifier = Modifier.fillMaxSize().zIndex(10f)
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
             )
         }
 
@@ -290,6 +292,7 @@ fun ReedsApp() {
                 onBack = { detailStack = detailStack.dropLast(1) },
                 onOpenRelated = { detailStack = detailStack + it },
                 modifier = Modifier.fillMaxSize().zIndex(20f)
+                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
             )
         }
     }
