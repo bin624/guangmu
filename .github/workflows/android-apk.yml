@@ -10,6 +10,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   actions: write
@@ -20,6 +24,17 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Cancel older runs for this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "/repos/${GITHUB_REPOSITORY}/actions/runs?branch=${GITHUB_REF_NAME}&per_page=100" --jq '.workflow_runs[] | select(.status != "completed") | .id' \
+            | while read -r RUN_ID; do
+                [ "$RUN_ID" = "$GITHUB_RUN_ID" ] && continue
+                gh api --method POST "/repos/${GITHUB_REPOSITORY}/actions/runs/$RUN_ID/cancel" || true
+              done
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
