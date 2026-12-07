@@ -65,6 +65,7 @@ private data class NavigationItem(
 
 private enum class NavigationGlyph {
     HOME,
+    DRAMA,
     LIVE,
     ME
 }
@@ -88,6 +89,7 @@ fun LiquidGlassBottomBar(
 
     val items = listOf(
         NavigationItem("首页", NavigationGlyph.HOME),
+        NavigationItem("短剧", NavigationGlyph.DRAMA),
         NavigationItem("直播", NavigationGlyph.LIVE),
         NavigationItem("我的", NavigationGlyph.ME)
     )
@@ -360,6 +362,20 @@ private fun NavigationIcon(
                     androidx.compose.ui.geometry.Offset(w * 0.47f, h * 0.63f),
                     strokeWidth = stroke.width
                 )
+            }
+            NavigationGlyph.DRAMA -> {
+                drawRoundRect(tint, topLeft = androidx.compose.ui.geometry.Offset(w * 0.13f, h * 0.31f), size = androidx.compose.ui.geometry.Size(w * 0.74f, h * 0.57f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.06f), style = stroke)
+                val top = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.13f, h * 0.31f)
+                    lineTo(w * 0.87f, h * 0.31f)
+                    lineTo(w * 0.76f, h * 0.12f)
+                    lineTo(w * 0.23f, h * 0.12f)
+                    close()
+                }
+                drawPath(top, tint, style = stroke)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.39f, h * 0.13f), androidx.compose.ui.geometry.Offset(w * 0.49f, h * 0.30f), strokeWidth = stroke.width)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.63f, h * 0.13f), androidx.compose.ui.geometry.Offset(w * 0.73f, h * 0.30f), strokeWidth = stroke.width)
+                drawLine(tint, androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.43f), androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.76f), strokeWidth = stroke.width)
             }
             NavigationGlyph.LIVE -> {
                 // A live-broadcast glyph: central signal point with two pairs of
