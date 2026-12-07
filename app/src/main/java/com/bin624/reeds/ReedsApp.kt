@@ -56,6 +56,7 @@ import com.bin624.reeds.ui.profile.ProfileScreen
 import com.bin624.reeds.ui.profile.ProfileDestination
 import com.bin624.reeds.ui.profile.ProfileDestinationScreen
 import com.bin624.reeds.ui.search.SearchScreen
+import com.bin624.reeds.ui.drama.ShortDramaScreen
 import com.bin624.reeds.data.source.SubscriptionMediaResult
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -84,7 +85,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 @Composable
 fun ReedsApp() {
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { 4 })
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var homeInitialReady by remember { mutableStateOf(false) }
@@ -132,7 +133,7 @@ fun ReedsApp() {
 
     androidx.compose.runtime.LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { page ->
-            selectedTab = page.coerceIn(0, 2)
+            selectedTab = page.coerceIn(0, 3)
         }
     }
 
@@ -181,9 +182,10 @@ fun ReedsApp() {
                                 },
                                 onSearch = { title -> searchInitialQuery = title; showSearch = true }
                             )
-                            1 -> LiveScreen(
+                            1 -> ShortDramaScreen(modifier = Modifier.fillMaxSize())
+                            2 -> LiveScreen(
                                 Modifier.fillMaxSize(),
-                                isActive = pagerState.currentPage == 1,
+                                isActive = pagerState.currentPage == 2,
                                 onFullscreenChange = { liveFullscreen = it }
                             )
                             else -> ProfileScreen(
@@ -228,7 +230,7 @@ fun ReedsApp() {
                 selectedTab = page.coerceIn(0, 2)
                 scope.launch {
                     pagerState.animateScrollToPage(
-                        page.coerceIn(0, 2),
+                        page.coerceIn(0, 3),
                         animationSpec = tween(
                             durationMillis = 260,
                             easing = FastOutSlowInEasing
@@ -254,7 +256,7 @@ fun ReedsApp() {
             visible = profileDestination.isNotEmpty() && !liveFullscreen,
             modifier = Modifier.fillMaxSize().zIndex(10f),
             enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(150)),
-            exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(180, easing = FastOutLinearInEasing)) + fadeOut(tween(130))
+            exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(240, easing = FastOutSlowInEasing)) + fadeOut(tween(150))
         ) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
             ProfileDestinationScreen(
@@ -298,9 +300,10 @@ private fun AppTopBar(
     page: Int,
     hazeState: HazeState
 ) {
-    val title = when (page.coerceIn(0, 2)) {
+    val title = when (page.coerceIn(0, 3)) {
         0 -> "首页"
-        1 -> "直播"
+        1 -> "短剧"
+        2 -> "直播"
         else -> "我的"
     }
     Row(
