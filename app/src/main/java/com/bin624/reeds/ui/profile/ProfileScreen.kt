@@ -563,7 +563,7 @@ private fun MediaLibraryCollection(
                                 )
                                 Text(
                                     "已观看 ${(progress * 100).toInt()}% · ${item.playbackPosition / 60_000} 分钟",
-                                    color = Color(0xFF8998AA), fontSize = 10.sp
+                                    color = Muted, fontSize = 10.sp
                                 )
                             }
                         }
@@ -2033,7 +2033,7 @@ private fun PosterSourceCard(
 ) {
     Column(modifier.aspectRatio(0.94f).clip(RoundedCornerShape(19.dp)).background(CardWhite)
         .border(if (enabled) 1.5.dp else 1.dp, if (enabled) AppThemeAccent.value else AppOutline, RoundedCornerShape(19.dp))
-        .noRippleClickable(onToggle).padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        .noRippleClickable(onToggle).padding(12.dp), horizontalAlignment = Alignment.Start,
         verticalArrangement = Arrangement.Center) {
         Box(Modifier.size(52.dp).clip(RoundedCornerShape(15.dp))
             .background(if (enabled) AccentContainer else FieldSurface), contentAlignment = Alignment.Center) {
@@ -2051,7 +2051,7 @@ private fun PosterSourceCard(
 private fun SourceToggle(enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.width(44.dp).height(25.dp).clip(RoundedCornerShape(50))
-            .background(if (enabled) AppThemeAccent.value else Color(0xFFD5D9E1))
+            .background(if (enabled) AppThemeAccent.value else AppOutline)
             .noRippleClickable(onClick).padding(3.dp),
         contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
     ) { Box(Modifier.size(19.dp).background(Color.White, CircleShape)) }
