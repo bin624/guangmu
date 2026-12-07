@@ -80,7 +80,7 @@ private val CardWhite = Color(0xF5FFFFFF)
 private val ResourceValidationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 enum class ProfileDestination(val title: String) {
-    FAVORITES("我的收藏"), HISTORY("观影记录"), PLAYLISTS("我的片单"), DOWNLOADS("我的下载"), CONFIG_MANAGEMENT("配置管理"), SETTINGS("设置")
+    FAVORITES("我的收藏"), HISTORY("历史记录"), PLAYLISTS("我的片单"), DOWNLOADS("我的下载"), DATA_SYNC("登录同步"), DATA_BASE("数据底座"), RULE_REPOSITORY("规则仓库"), SETTINGS("设置")
 }
 
 @Composable
@@ -92,19 +92,29 @@ fun ProfileScreen(
     LazyColumn(
         modifier = modifier.fillMaxSize().background(PageBg),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 150.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(17.dp)
     ) {
         item {
-            ProfileGroup("观影管理") {
-                ProfileRow("♡", "我的收藏", "按收藏影片的实际类型自动生成分类", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.FAVORITES) }
-                ProfileRow("↓", "我的下载", "查看下载任务、进度与本地影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DOWNLOADS) }
-                ProfileRow("▤", "观影记录", "自动整理浏览与播放过的影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.HISTORY) }
+            Text("观看", color = Color(0xFF62666D), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
+            ProfileGroup("") {
+                ProfileRow("▤", "历史记录", "自动整理浏览与播放过的影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.HISTORY) }
+                ProfileRow("♡", "我的收藏", "按影片类型自动归类", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.FAVORITES) }
+                ProfileRow("↓", "我的下载", "查看下载任务与本地影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DOWNLOADS) }
             }
         }
         item {
-            ProfileGroup("应用与服务") {
-                ProfileRow("⚙", "配置管理", "管理媒体服务器与直播配置", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.CONFIG_MANAGEMENT) }
-                ProfileRow("☷", "设置", "缓存管理与应用信息", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.SETTINGS) }
+            Text("数据管理", color = Color(0xFF62666D), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
+            ProfileGroup("") {
+                ProfileRow("⇄", "登录同步", "坚果云 WebDAV 数据同步", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DATA_SYNC) }
+                ProfileRow("▦", "数据底座", "TMDB 与豆瓣数据源", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DATA_BASE) }
+                ProfileRow("☷", "规则仓库", "管理订阅与直播规则", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.RULE_REPOSITORY) }
+            }
+        }
+        item {
+            ProfileGroup("") {
+                ProfileRow("⚙", "设置", "缓存管理与应用信息", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.SETTINGS) }
             }
         }
         item {
@@ -134,7 +144,7 @@ fun ProfileDestinationScreen(
     }
 
     Column(modifier.fillMaxSize().background(PageBg)) {
-        if (destination != ProfileDestination.CONFIG_MANAGEMENT) {
+        {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -226,8 +236,14 @@ fun ProfileDestinationScreen(
                     }
                 }
             }
-            ProfileDestination.CONFIG_MANAGEMENT -> {
-                ResourceConfigManagerScreen(onBack = onBack)
+            ProfileDestination.DATA_BASE -> {
+                ResourceConfigManagerScreen(onBack = onBack, mode = "poster")
+            }
+            ProfileDestination.RULE_REPOSITORY -> {
+                ResourceConfigManagerScreen(onBack = onBack, mode = "rules")
+            }
+            ProfileDestination.DATA_SYNC -> {
+                WebDavSyncScreen(Modifier.fillMaxSize())
             }
             ProfileDestination.SETTINGS -> {
                 if (cachePage) {
@@ -518,9 +534,11 @@ private fun SettingInfo(title: String, subtitle: String, onClick: () -> Unit) {
 @Composable
 private fun ProfileGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(CardWhite)
-        .border(1.dp, Color.White, RoundedCornerShape(21.dp)).padding(horizontal = 15.dp, vertical = 15.dp)) {
-        Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
+        .border(1.dp, Color.White, RoundedCornerShape(21.dp)).padding(horizontal = 15.dp, vertical = 11.dp)) {
+        if (title.isNotBlank()) {
+            Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+        }
         content()
     }
 }
@@ -689,14 +707,14 @@ private val ResourceGroups = listOf(
 private val ResourceTypes = listOf("影视资源采集站", "直播源")
 
 @Composable
-private fun ResourceConfigManagerScreen(onBack: () -> Unit) {
+private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all") {
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
     }
     val resources = remember { mutableStateListOf<ManagedResource>() }
     var page by rememberSaveable { mutableStateOf("list") }
-    var selectedTab by rememberSaveable { mutableStateOf("订阅") }
+    var selectedTab by rememberSaveable(mode) { mutableStateOf(if (mode == "poster") "海报" else "订阅") }
     var showConfigDialog by rememberSaveable { mutableStateOf(false) }
     var dialogName by rememberSaveable { mutableStateOf("") }
     var dialogAddress by rememberSaveable { mutableStateOf("") }
@@ -943,9 +961,9 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color(0xFF202027), modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(10.dp))
-                Text("配置管理", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(when (mode) { "poster" -> "数据底座"; "rules" -> "规则仓库"; else -> "数据管理" }, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                if (selectedTab == "订阅" || selectedTab == "直播") {
+                if (mode != "poster" && (selectedTab == "订阅" || selectedTab == "直播")) {
                     Text("导入", Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)
                         .noRippleClickable { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
                         .padding(horizontal = 11.dp, vertical = 9.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
@@ -961,13 +979,15 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit) {
                     ) { Icon(Icons.Outlined.Add, contentDescription = "添加", tint = Ink, modifier = Modifier.size(23.dp)) }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                ConfigTab("订阅", Icons.Outlined.PlayCircleOutline, selectedTab == "订阅", Modifier.weight(1f)) { selectedTab = "订阅" }
-                ConfigTab("海报", Icons.Outlined.Movie, selectedTab == "海报", Modifier.weight(1f)) { selectedTab = "海报" }
-                ConfigTab("直播", Icons.Outlined.Radio, selectedTab == "直播", Modifier.weight(1f)) { selectedTab = "直播" }
+            if (mode != "poster") {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    ConfigTab("订阅", Icons.Outlined.PlayCircleOutline, selectedTab == "订阅", Modifier.weight(1f)) { selectedTab = "订阅" }
+                    if (mode == "all") ConfigTab("海报", Icons.Outlined.Movie, selectedTab == "海报", Modifier.weight(1f)) { selectedTab = "海报" }
+                    ConfigTab("直播", Icons.Outlined.Radio, selectedTab == "直播", Modifier.weight(1f)) { selectedTab = "直播" }
+                }
             }
         } else {
             Row(
@@ -984,7 +1004,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Text(
                     when (page) {
-                        "categories" -> "配置管理"
+                        "categories" -> "规则仓库"
                         "editor" -> if (editingId == null) "添加$type" else "编辑$type"
                         "nodes" -> resources.firstOrNull { it.id == selectedDriveId }?.name?.plus(" · 节点列表") ?: "节点列表"
                         "node_config" -> selectedNode?.name?.plus(" · 节点配置") ?: "节点配置"
@@ -1604,6 +1624,134 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit) {
     }
 }
 
+
+@Composable
+private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("guangmu_webdav", android.content.Context.MODE_PRIVATE) }
+    var server by remember { mutableStateOf(prefs.getString("server", "").orEmpty()) }
+    var username by remember { mutableStateOf(prefs.getString("username", "").orEmpty()) }
+    var password by remember { mutableStateOf(prefs.getString("password", "").orEmpty()) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("同步收藏、订阅、直播及 TMDB / 豆瓣数据底座配置") }
+    val scope = rememberCoroutineScope()
+
+    fun sync(upload: Boolean) {
+        if (busy) return
+        if (server.isBlank() || username.isBlank() || password.isBlank()) {
+            Toast.makeText(context, "请先填写 WebDAV 地址、账号和密码", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val base = server.trim().trimEnd('/')
+        if (!base.startsWith("https://") && !base.startsWith("http://")) {
+            Toast.makeText(context, "服务器地址需以 http:// 或 https:// 开头", Toast.LENGTH_SHORT).show()
+            return
+        }
+        busy = true
+        status = if (upload) "正在上传同步数据…" else "正在从坚果云恢复数据…"
+        prefs.edit().putString("server", base).putString("username", username.trim())
+            .putString("password", password).apply()
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val contextPrefs = context.getSharedPreferences("media_library", android.content.Context.MODE_PRIVATE)
+                    val resourcePrefs = context.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
+                    val snapshot = org.json.JSONObject().put("version", 1).put("updatedAt", System.currentTimeMillis())
+                    val favorites = org.json.JSONObject()
+                    contextPrefs.all.filterKeys { it.startsWith("favorite_") }.forEach { (k, v) ->
+                        favorites.put(k, v?.toString() ?: "")
+                    }
+                    snapshot.put("favorites", favorites)
+                    val resources = org.json.JSONObject()
+                    resourcePrefs.all.filterKeys {
+                        it == "items" || it == "tmdb_enabled" || it == "douban_enabled" ||
+                            it == "tmdb_custom_base" || it == "tmdb_custom_key" || it == "douban_custom_base"
+                    }.forEach { (k, v) -> resources.put(k, v) }
+                    snapshot.put("resources", resources)
+                    val endpoint = if (base.endsWith("/guangmu-sync.json")) base else "$base/guangmu-sync.json"
+                    val auth = "Basic " + android.util.Base64.encodeToString(
+                        "${username.trim()}:$password".toByteArray(Charsets.UTF_8), android.util.Base64.NO_WRAP
+                    )
+                    val connection = java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 20000
+                    connection.setRequestProperty("Authorization", auth)
+                    connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    try {
+                        if (upload) {
+                            connection.requestMethod = "PUT"
+                            connection.doOutput = true
+                            connection.outputStream.use { it.write(snapshot.toString().toByteArray(Charsets.UTF_8)) }
+                            if (connection.responseCode !in 200..299) error("上传失败（HTTP ${connection.responseCode}）")
+                            "上传成功"
+                        } else {
+                            connection.requestMethod = "GET"
+                            if (connection.responseCode !in 200..299) error("读取失败（HTTP ${connection.responseCode}）")
+                            val remote = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                            val data = org.json.JSONObject(remote)
+                            if (data.optInt("version") != 1) error("云端数据版本不兼容")
+                            val fav = data.optJSONObject("favorites") ?: org.json.JSONObject()
+                            val favEditor = contextPrefs.edit()
+                            for (i in 0 until fav.length()) {
+                                val key = fav.keys().asSequence().firstOrNull { it == fav.keys().asSequence().drop(i).firstOrNull() }
+                                if (key != null) favEditor.putString(key, fav.optString(key))
+                            }
+                            favEditor.apply()
+                            val cfg = data.optJSONObject("resources") ?: org.json.JSONObject()
+                            val editor = resourcePrefs.edit()
+                            cfg.keys().forEach { key ->
+                                when (val value = cfg.get(key)) {
+                                    is Boolean -> editor.putBoolean(key, value)
+                                    is Int -> editor.putInt(key, value)
+                                    is Long -> editor.putLong(key, value)
+                                    else -> editor.putString(key, value.toString())
+                                }
+                            }
+                            editor.apply()
+                            "恢复成功，重新进入规则仓库即可刷新配置"
+                        }
+                    } finally { connection.disconnect() }
+                }.getOrElse { "同步失败：${it.message ?: "网络错误"}" }
+            }
+            status = result
+            busy = false
+            Toast.makeText(context, result, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White).padding(16.dp)) {
+                Text("坚果云 WebDAV", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(14.dp))
+                ConfigInput("服务器地址", server, { server = it }, "https://dav.jianguoyun.com/dav/")
+                Spacer(Modifier.height(11.dp))
+                ConfigInput("账号", username, { username = it }, "坚果云登录邮箱")
+                Spacer(Modifier.height(11.dp))
+                ConfigInput("密码 / 应用密码", password, { password = it }, "填写坚果云第三方应用密码", password = true)
+                Spacer(Modifier.height(9.dp))
+                Text("建议在坚果云安全选项中生成第三方应用密码，不要填写网页登录密码。", color = Muted, fontSize = 10.sp, lineHeight = 15.sp)
+            }
+        }
+        item {
+            Text(status, color = Muted, fontSize = 11.sp, lineHeight = 17.sp,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp))
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (busy) "处理中…" else "上传同步", Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                    .background(if (busy) Color(0xFFB7C5D8) else Color(0xFF347FD1))
+                    .noRippleClickable { sync(true) }.padding(vertical = 14.dp), color = Color.White,
+                    textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (busy) "处理中…" else "从云端恢复", Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+                    .background(if (busy) Color(0xFFB7C5D8) else Color(0xFFE8EEF6))
+                    .noRippleClickable { sync(false) }.padding(vertical = 14.dp), color = if (busy) Color.White else Ink,
+                    textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
 
 @Composable
 private fun PosterSourceCard(
