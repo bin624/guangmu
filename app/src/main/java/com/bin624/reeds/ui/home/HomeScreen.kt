@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
+import com.bin624.reeds.ui.profile.AppThemePageBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
@@ -509,14 +510,14 @@ fun HomeScreen(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize().background(Color(0xFFF1EFF4))) {
+    BoxWithConstraints(modifier.fillMaxSize().background(AppThemePageBackground)) {
         val cardWidth = minOf(maxWidth * (0.68f * 2f / 3f), 265.dp * (2f / 3f))
         val cardHeight = cardWidth * 1.5f
         val stageHeight = maxOf(cardHeight * 1.18f, 350.dp)
 
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = (-20).dp.toPx() }.pullRefresh(pullRefreshState)) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().background(Color(0xFFF1EFF4)),
+            modifier = Modifier.fillMaxSize().background(AppThemePageBackground),
             contentPadding = PaddingValues(top = 0.dp, bottom = 120.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
