@@ -227,7 +227,7 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
                                 loading = false
                             }
                         }
-                        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, webError: WebResourceError?) {
                             if (request?.isForMainFrame == true && items.isEmpty()) {
                                 loading = false
                                 error = "短剧数据加载失败，请检查网络"

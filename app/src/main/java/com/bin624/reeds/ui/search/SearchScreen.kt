@@ -320,7 +320,7 @@ fun SearchScreen(
                 )
                 if (query.isNotEmpty()) Text("×", Modifier.clickable { clearSearch() }.padding(end = 8.dp), color = SearchMuted, fontSize = 20.sp)
                 Box(Modifier.width(1.dp).height(21.dp).background(AppThemeOutline))
-                Text("搜索", Modifier.clickable { submitSearch() }.padding(start = 12.dp, vertical = 8.dp),
+                Text("搜索", Modifier.clickable { submitSearch() }.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
                     color = AppThemeAccent.value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
