@@ -52,6 +52,9 @@ import com.bin624.reeds.ui.detail.MediaDetailTarget
 import com.bin624.reeds.ui.home.HomeScreen
 import com.bin624.reeds.ui.live.LiveScreen
 import com.bin624.reeds.ui.profile.AppThemeDark
+import com.bin624.reeds.ui.profile.AppThemeTextColor
+import com.bin624.reeds.ui.profile.AppThemeMutedColor
+import com.bin624.reeds.ui.profile.AppThemeAccent
 import com.bin624.reeds.ui.profile.ProfileScreen
 import com.bin624.reeds.ui.profile.ProfileDestination
 import com.bin624.reeds.ui.profile.ProfileDestinationScreen
@@ -207,12 +210,12 @@ fun ReedsApp() {
                                 androidx.compose.material.CircularProgressIndicator(
                                     modifier = Modifier.size(34.dp),
                                     strokeWidth = 3.dp,
-                                    color = Color(0xFF77717F)
+                                    color = AppThemeAccent.value
                                 )
                                 Spacer(Modifier.height(12.dp))
                                 Text(
                                     "正在加载首页内容",
-                                    color = Color(0xFF85818B),
+                                    color = AppThemeMutedColor,
                                     fontSize = 12.sp
                                 )
                             }
@@ -227,7 +230,7 @@ fun ReedsApp() {
             backdrop = pageBackdrop,
             selectedIndex = selectedTab,
             onSelect = { page ->
-                selectedTab = page.coerceIn(0, 2)
+                selectedTab = page.coerceIn(0, 3)
                 scope.launch {
                     pagerState.animateScrollToPage(
                         page.coerceIn(0, 3),
@@ -326,7 +329,7 @@ private fun AppTopBar(
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, color = if (AppThemeDark.value) Color(0xFFF1F2F5) else Color(0xFF24232A), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = AppThemeTextColor, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -358,7 +361,7 @@ private fun LiquidGlassSearchButton(
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.size(22.dp)) {
-            val tint = Color(0xFF343640)
+            val tint = AppThemeTextColor
             val stroke = Stroke(
                 width = 1.9.dp.toPx(),
                 cap = androidx.compose.ui.graphics.StrokeCap.Round
