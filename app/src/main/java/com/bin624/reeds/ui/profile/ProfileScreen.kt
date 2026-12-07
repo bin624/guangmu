@@ -80,7 +80,7 @@ private val CardWhite = Color(0xF5FFFFFF)
 private val ResourceValidationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 enum class ProfileDestination(val title: String) {
-    FAVORITES("我的收藏"), HISTORY("历史记录"), PLAYLISTS("我的片单"), DOWNLOADS("我的下载"), DATA_SYNC("登录同步"), DATA_BASE("数据底座"), RULE_REPOSITORY("规则仓库"), SETTINGS("设置")
+    FAVORITES("我的收藏"), HISTORY("历史记录"), PLAYLISTS("我的片单"), DOWNLOADS("我的下载"), DATA_SYNC("登录同步"), DATA_BASE("数据底座"), RULE_REPOSITORY("规则仓库"), PLAYER_SETTINGS("播放器"), APPEARANCE("外观"), ABOUT("关于"), SETTINGS("设置")
 }
 
 @Composable
@@ -89,6 +89,8 @@ fun ProfileScreen(
     onOpenDestination: (ProfileDestination) -> Unit = {},
     onOpenMedia: (MediaDetailTarget) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    var showClearCacheDialog by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = modifier.fillMaxSize().background(PageBg),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 150.dp),
@@ -113,13 +115,46 @@ fun ProfileScreen(
             }
         }
         item {
+            Text("播放器与外观", color = Color(0xFF62666D), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
-                ProfileRow("⚙", "设置", "缓存管理与应用信息", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.SETTINGS) }
+                ProfileRow("▣", "播放器", "播放器相关设置", Color.Gray) { onOpenDestination(ProfileDestination.PLAYER_SETTINGS) }
+                ProfileRow("◐", "外观", "浅色、深色与主题色", Color.Gray) { onOpenDestination(ProfileDestination.APPEARANCE) }
+            }
+        }
+        item {
+            Text("关于", color = Color(0xFF62666D), fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
+            ProfileGroup("") {
+                ProfileRow("ⓘ", "关于", "光幕应用信息", Color.Gray) { }
+                ProfileRow("⌫", "清理缓存", "清除图片与临时缓存，不影响个人数据", Color.Gray) { showClearCacheDialog = true }
             }
         }
         item {
             Text("光幕 · 发现值得看的每一部作品", Modifier.fillMaxWidth(), color = Color(0xFF9AA8B8), fontSize = 10.sp, textAlign = TextAlign.Center)
         }
+    }
+    if (showClearCacheDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearCacheDialog = false },
+            title = null,
+            text = {
+                Text("将清理以下内容：\n\n• 首页周榜与海报缓存\n• 影片详情图片缓存\n• 网络请求及临时缓存文件\n\n不会删除收藏、观看记录、订阅与直播配置，也不会删除已下载的视频。",
+                    color = Color(0xFF50515A), fontSize = 13.sp, lineHeight = 20.sp)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cleared = clearAllAppCaches(context)
+                    showClearCacheDialog = false
+                    Toast.makeText(context, "已清理 " + formatCacheSize(cleared), Toast.LENGTH_SHORT).show()
+                }) { Text("清除", color = Color(0xFFE05252), fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearCacheDialog = false }) { Text("取消", color = Color(0xFF92949A), fontSize = 14.sp) }
+            },
+            shape = RoundedCornerShape(30.dp),
+            backgroundColor = Color.White
+        )
     }
 }
 
@@ -244,6 +279,21 @@ fun ProfileDestinationScreen(
             }
             ProfileDestination.DATA_SYNC -> {
                 WebDavSyncScreen(Modifier.fillMaxSize())
+            }
+            ProfileDestination.PLAYER_SETTINGS -> {
+                LazyColumn(contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(18.dp)) {
+                        Text("播放器", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("播放器设置入口已独立。当前播放内核与播放行为保持不变。", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                    } }
+                }
+            }
+            ProfileDestination.APPEARANCE -> {
+                AppearanceSettingsScreen(Modifier.fillMaxSize())
+            }
+            ProfileDestination.ABOUT -> {
+                EmptyCollection("关于", "关于页面暂未开放", "返回") { onBack() }
             }
             ProfileDestination.SETTINGS -> {
                 if (cachePage) {
@@ -662,8 +712,8 @@ private fun StatItem(value: String, label: String, accent: Color, onClick: () ->
 private fun ProfileRow(icon: String, title: String, subtitle: String, accent: Color, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
-            Text(icon, color = accent, fontSize = 19.sp, fontWeight = FontWeight.Medium)
+        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE9E9EC)), contentAlignment = Alignment.Center) {
+            Text(icon, color = Color(0xFF25262B), fontSize = 19.sp, fontWeight = FontWeight.Medium)
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -964,13 +1014,13 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 Text(when (mode) { "poster" -> "数据底座"; "rules" -> "规则仓库"; else -> "数据管理" }, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 if (mode != "poster" && (selectedTab == "订阅" || selectedTab == "直播")) {
-                    Text("导入", Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)
-                        .noRippleClickable { importLauncher.launch(arrayOf("application/json", "text/*", "*/*")) }
-                        .padding(horizontal = 11.dp, vertical = 9.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(Color.White).noRippleClickable {
+                        importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
+                    }, contentAlignment = Alignment.Center) { Text("⇧", color = Ink, fontSize = 19.sp) }
                     Spacer(Modifier.width(6.dp))
-                    Text("导出", Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White)
-                        .noRippleClickable { exportLauncher.launch(if (selectedTab == "直播") "光幕-直播源.json" else "光幕-订阅源.json") }
-                        .padding(horizontal = 11.dp, vertical = 9.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(Color.White).noRippleClickable {
+                        exportLauncher.launch(if (selectedTab == "直播") "光幕-直播源.json" else "光幕-订阅源.json")
+                    }, contentAlignment = Alignment.Center) { Text("⇩", color = Ink, fontSize = 19.sp) }
                     Spacer(Modifier.width(6.dp))
                     Box(
                         Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape)
@@ -1811,6 +1861,52 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                     .background(if (busy) Color(0xFFB7C5D8) else Color(0xFFE8EEF6))
                     .noRippleClickable { sync(false) }.padding(vertical = 14.dp), color = if (busy) Color.White else Ink,
                     textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("guangmu_appearance", android.content.Context.MODE_PRIVATE) }
+    var theme by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
+    var accent by remember { mutableStateOf(prefs.getString("theme_accent", "347FD1") ?: "347FD1") }
+    val colors = listOf("347FD1" to "蓝色", "7956C8" to "紫色", "299B78" to "绿色", "E18A35" to "橙色", "D95765" to "红色", "269BA8" to "青色")
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(16.dp)) {
+                Text("主题模式", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("light" to "浅色", "dark" to "深色", "system" to "跟随系统").forEach { (value, label) ->
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                            .background(if (theme == value) Color(0xFFE8EEF8) else Color(0xFFF4F4F6))
+                            .noRippleClickable { theme = value; prefs.edit().putString("theme_mode", value).apply() }
+                            .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                            Text(label, color = if (theme == value) Color(0xFF347FD1) else Ink, fontSize = 12.sp,
+                                fontWeight = if (theme == value) FontWeight.SemiBold else FontWeight.Normal)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(16.dp)) {
+                Text("主题色设置", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(13.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    colors.forEach { (hex, label) ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).noRippleClickable {
+                            accent = hex; prefs.edit().putString("theme_accent", hex).apply()
+                        }) {
+                            Box(Modifier.size(30.dp).clip(CircleShape).background(Color(android.graphics.Color.parseColor("#$hex")))
+                                .border(if (accent == hex) 3.dp else 0.dp, if (accent == hex) Color(0xFF25262B) else Color.Transparent, CircleShape))
+                            Spacer(Modifier.height(5.dp))
+                            Text(label, color = Muted, fontSize = 9.sp)
+                        }
+                    }
+                }
             }
         }
     }
