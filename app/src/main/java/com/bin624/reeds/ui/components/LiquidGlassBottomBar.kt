@@ -51,6 +51,8 @@ import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
+import com.bin624.reeds.ui.profile.AppThemeDark
+import com.bin624.reeds.ui.profile.AppThemeAccent
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -74,8 +76,8 @@ fun LiquidGlassBottomBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isLightTheme = true
-    val accentColor = if (isLightTheme) Color(0xFF087FF5) else Color(0xFF0091FF)
+    val isLightTheme = !AppThemeDark.value
+    val accentColor = AppThemeAccent.value
     // A low-opacity cool tint lets the sampled page remain visible through the
     // vessel. The bar is glass, not an opaque white card.
     val vesselTint = if (isLightTheme) {
