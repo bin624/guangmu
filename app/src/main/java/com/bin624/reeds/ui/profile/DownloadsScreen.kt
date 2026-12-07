@@ -63,9 +63,9 @@ import androidx.media3.ui.PlayerView
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 
-private val DownloadsPageBg = Color(0xFFF1EFF4)
-private val DownloadsInk = Color(0xFF26364A)
-private val DownloadsMuted = Color(0xFF8998AA)
+private val DownloadsPageBg = Color(0xFFF4F6F5)
+private val DownloadsInk = Color(0xFF253438)
+private val DownloadsMuted = Color(0xFF849395)
 
 data class MediaDownloadTask(
     val id: String,
@@ -434,15 +434,15 @@ fun DownloadsDestinationScreen(modifier: Modifier = Modifier) {
                     color = DownloadsMuted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )
             }
-            Text("更改", Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFEAF1FA))
+            Text("更改", Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFE7F2F0))
                 .clickable { folderLauncher.launch(null) }.padding(horizontal = 15.dp, vertical = 9.dp),
-                color = Color(0xFF347FD1), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                color = Color(0xFF177E80), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         if (tasks.isEmpty()) {
             Column(Modifier.fillMaxWidth().padding(top = 90.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("还没有下载内容", color = DownloadsInk, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text("在影视详情页选择可下载的直链后，点按下载按钮", color = DownloadsMuted, fontSize = 11.sp)
-                Text("选择下载目录", Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFEAF1FA)).clickable { folderLauncher.launch(null) }.padding(horizontal = 16.dp, vertical = 9.dp), color = Color(0xFF347FD1), fontSize = 12.sp)
+                Text("选择下载目录", Modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFFE7F2F0)).clickable { folderLauncher.launch(null) }.padding(horizontal = 16.dp, vertical = 9.dp), color = Color(0xFF177E80), fontSize = 12.sp)
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -451,7 +451,7 @@ fun DownloadsDestinationScreen(modifier: Modifier = Modifier) {
                         verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text(task.title, color = DownloadsInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(task.status, color = if (task.status == "下载失败") Color(0xFFB36E77) else Color(0xFF347FD1), fontSize = 11.sp)
+                            Text(task.status, color = if (task.status == "下载失败") Color(0xFFB36E77) else Color(0xFF177E80), fontSize = 11.sp)
                             Spacer(Modifier.weight(1f))
                             if (task.status == "下载中" && task.total > 0) Text("${(task.downloaded * 100 / task.total).coerceIn(0, 100)}%", color = DownloadsInk, fontSize = 11.sp)
                             if (task.status == "下载中") Text("  ${formatDownloadSpeed(task.speed)}", color = DownloadsMuted, fontSize = 10.sp)
@@ -460,17 +460,17 @@ fun DownloadsDestinationScreen(modifier: Modifier = Modifier) {
                             LinearProgressIndicator(
                                 progress = if (task.total > 0) (task.downloaded.toFloat() / task.total).coerceIn(0f, 1f) else 0f,
                                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(8.dp)),
-                                color = Color(0xFF347FD1), backgroundColor = Color(0xFFE8EDF4)
+                                color = Color(0xFF177E80), backgroundColor = Color(0xFFE7F2F0)
                             )
                         }
                         if (task.error.isNotBlank()) Text(task.error, color = Color(0xFFB36E77), fontSize = 10.sp)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             if (task.isSegmented && task.status == "已完成") {
                                 Text("离线观看", Modifier.clickable { offlinePlaybackTask = task }.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    color = Color(0xFF347FD1), fontSize = 11.sp)
+                                    color = Color(0xFF177E80), fontSize = 11.sp)
                             }
                             if (task.status == "下载失败" || task.status == "等待恢复") {
-                                Text("重试", Modifier.clickable { DownloadCenter.resume(context, task.id) }.padding(horizontal = 10.dp, vertical = 5.dp), color = Color(0xFF347FD1), fontSize = 11.sp)
+                                Text("重试", Modifier.clickable { DownloadCenter.resume(context, task.id) }.padding(horizontal = 10.dp, vertical = 5.dp), color = Color(0xFF177E80), fontSize = 11.sp)
                             }
                             Text("移除", Modifier.clickable { DownloadCenter.remove(context, task.id) }.padding(horizontal = 10.dp, vertical = 5.dp), color = DownloadsMuted, fontSize = 11.sp)
                         }
