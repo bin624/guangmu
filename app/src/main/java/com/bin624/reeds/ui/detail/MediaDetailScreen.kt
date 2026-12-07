@@ -83,6 +83,8 @@ import com.bin624.reeds.ui.profile.AppThemeCardSurface
 import com.bin624.reeds.ui.profile.AppThemeAccent
 import com.bin624.reeds.ui.profile.AppThemeTextColor
 import com.bin624.reeds.ui.profile.AppThemeMutedColor
+import com.bin624.reeds.ui.profile.AppThemeFieldSurface
+import com.bin624.reeds.ui.profile.AppThemeOutline
 import okhttp3.Cache
 import okhttp3.OkHttpClient
 import okhttp3.Request
