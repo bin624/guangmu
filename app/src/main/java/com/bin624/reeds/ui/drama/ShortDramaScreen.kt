@@ -82,6 +82,17 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
     val featured = remember(items) { items.take(8) }
     val pagerState = rememberPagerState(pageCount = { featured.size })
 
+    LaunchedEffect(isActive, reloadKey) {
+        if (!isActive || items.isNotEmpty()) return@LaunchedEffect
+        loading = true
+        error = ""
+        delay(15000)
+        if (items.isEmpty() && loading) {
+            loading = false
+            error = "短剧列表加载超时，请点击重试"
+        }
+    }
+
     LaunchedEffect(items.size, reloadKey) {
         if (items.size < 2) return@LaunchedEffect
         while (true) {
@@ -181,7 +192,7 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
                                     let u;
                                     try { u = new URL(a.href, location.href); } catch(e) { continue; }
                                     const m = u.pathname.match(/^\/drama\/(\d+)\/?$/);
-                                    if (!m || seen.has(m[1])) continue;
+                                    if (!m || u.pathname === location.pathname || /\\.(css|js|png|jpg|jpeg|webp|svg)$/i.test(u.pathname) || seen.has(m[1])) continue;
                                     let node = a, chosen = null;
                                     for (let depth = 0; depth < 6 && node; depth++, node = node.parentElement) {
                                       const img = node.querySelector('img');
@@ -191,7 +202,7 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
                                     }
                                     if (!chosen) continue;
                                     const text = (chosen.node.innerText || '').replace(/\s+/g, ' ').trim();
-                                    const image = chosen.img.getAttribute('data-src') || chosen.img.getAttribute('data-original') || chosen.img.currentSrc || chosen.img.src || '';
+                                    const image = chosen.img.getAttribute('data-src') || chosen.img.getAttribute('data-original') || chosen.img.getAttribute('data-lazy-src') || chosen.img.currentSrc || chosen.img.src || '';
                                     const rating = (text.match(/(?:^|\s)([0-9]\.[0-9])(?:\s|$)/) || [])[1] || '';
                                     const badge = text.includes('爆火') ? '爆火' : '';
                                     const tags = text.replace(chosen.title, '').replace(rating, '').replace(badge, '').trim().slice(0, 48);
@@ -221,9 +232,9 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
                                         items = parsed
                                         error = ""
                                     } else if (items.isEmpty()) {
-                                        error = "暂时没有获取到短剧列表"
+                                        error = "暂时没有获取到短剧列表，请点击重试"
                                     }
-                                }.onFailure { if (items.isEmpty()) error = "短剧列表解析失败" }
+                                }.onFailure { if (items.isEmpty()) error = "短剧列表解析失败，请点击重试" }
                                 loading = false
                             }
                         }
