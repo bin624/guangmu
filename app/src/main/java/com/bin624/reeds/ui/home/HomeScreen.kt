@@ -725,7 +725,7 @@ private fun FeaturedCard(
                 spotColor = Color.Black.copy(alpha = 0.45f)
             )
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFFE1E1E1))
+            .background(AppThemeFieldSurface)
             .clickable(onClick = onClick)
     ) {
         RemotePoster(posterBitmap)
@@ -759,7 +759,7 @@ private fun FeaturedCard(
                 Box(
                     Modifier.width(76.dp).height(7.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFBDBDBD).copy(alpha = 0.75f))
+                        .background(AppThemeOutline.copy(alpha = 0.75f))
                 )
             }
         }
@@ -776,7 +776,7 @@ private fun RankingPoster(item: DoubanTitle, onClick: () -> Unit) {
             Modifier.fillMaxWidth().height(158.dp)
                 .shadow(3.dp, RoundedCornerShape(10.dp))
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFFE1E1E1))
+                .background(AppThemeFieldSurface)
         ) {
             RemotePoster(posterBitmap)
             Box(
@@ -803,7 +803,7 @@ private fun RankingPoster(item: DoubanTitle, onClick: () -> Unit) {
             Box(
                 Modifier.padding(top = 3.dp).width(68.dp).height(7.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFFD0D0D0))
+                    .background(AppThemeOutline)
             )
         }
     }
