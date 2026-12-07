@@ -44,6 +44,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import com.bin624.reeds.ui.components.LiquidGlassBottomBar
 import com.bin624.reeds.ui.detail.MediaDetailScreen
@@ -108,7 +109,7 @@ fun ReedsApp() {
     SideEffect {
         view.context.findActivity()?.let { activity ->
             val controller = WindowCompat.getInsetsController(activity.window, view)
-            controller.isAppearanceLightStatusBars = detailStack.isEmpty() && !liveFullscreen
+            controller.isAppearanceLightStatusBars = !AppThemeDark.value && detailStack.isEmpty() && !liveFullscreen
             activity.window.statusBarColor =
                 if (detailStack.isNotEmpty() && !immersiveDetailPlayer) android.graphics.Color.BLACK
                 else android.graphics.Color.TRANSPARENT
@@ -117,7 +118,7 @@ fun ReedsApp() {
                 activity.window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
                 controller.isAppearanceLightStatusBars = false
             }
-            controller.isAppearanceLightNavigationBars = detailStack.isEmpty() && !liveFullscreen && !immersiveDetailPlayer
+            controller.isAppearanceLightNavigationBars = !AppThemeDark.value && detailStack.isEmpty() && !liveFullscreen && !immersiveDetailPlayer
             controller.systemBarsBehavior =
                 androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (liveFullscreen || immersiveDetailPlayer) {
@@ -252,8 +253,8 @@ fun ReedsApp() {
         AnimatedVisibility(
             visible = profileDestination.isNotEmpty() && !liveFullscreen,
             modifier = Modifier.fillMaxSize().zIndex(10f),
-            enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(140)),
-            exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(220, easing = FastOutSlowInEasing)) + fadeOut(tween(140))
+            enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(150)),
+            exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(180, easing = FastOutLinearInEasing)) + fadeOut(tween(130))
         ) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
             ProfileDestinationScreen(
