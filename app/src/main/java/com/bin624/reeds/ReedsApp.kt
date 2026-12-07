@@ -38,6 +38,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import com.bin624.reeds.ui.components.LiquidGlassBottomBar
@@ -223,7 +228,7 @@ fun ReedsApp() {
                     pagerState.animateScrollToPage(
                         page.coerceIn(0, 2),
                         animationSpec = tween(
-                            durationMillis = 420,
+                            durationMillis = 260,
                             easing = FastOutSlowInEasing
                         )
                     )
@@ -243,12 +248,17 @@ fun ReedsApp() {
         )
         }
 
-        if (profileDestination.isNotEmpty() && !liveFullscreen) {
+        AnimatedVisibility(
+            visible = profileDestination.isNotEmpty() && !liveFullscreen,
+            modifier = Modifier.fillMaxSize().zIndex(10f),
+            enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+            exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(230, easing = FastOutSlowInEasing)) + fadeOut(tween(160))
+        ) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
             ProfileDestinationScreen(
                 destination = destination,
                 onBack = { profileDestination = "" },
-                modifier = Modifier.fillMaxSize().zIndex(10f),
+                modifier = Modifier.fillMaxSize(),
                 onOpenMedia = { target -> detailStack = detailStack + target }
             )
         }
