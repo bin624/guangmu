@@ -938,7 +938,7 @@ fun MediaDetailScreen(
                                     onCheckedChange = { checked -> selectedDownloadUrls = if (checked) selectedDownloadUrls + option.second else selectedDownloadUrls - option.second },
                                     colors = androidx.compose.material.CheckboxDefaults.colors(checkedColor = AppThemeAccent.value)
                                 )
-                                Text(option.first, color = Color(0xFF26364A), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(option.first, color = AppThemeTextColor, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -975,7 +975,7 @@ fun MediaDetailScreen(
         AlertDialog(
             onDismissRequest = { showOverviewDialog = false },
             title = {
-                Text("简介", color = Color(0xFF26364A), fontWeight = FontWeight.Bold)
+                Text("简介", color = AppThemeTextColor, fontWeight = FontWeight.Bold)
             },
             text = {
                 Box(
@@ -1379,7 +1379,7 @@ private fun DetailHero(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text(
                         detail?.title ?: target.title,
-                        color = Color(0xFF26364A),
+                        color = AppThemeTextColor,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 3,
@@ -1463,7 +1463,7 @@ private fun DetailRoundButton(icon: androidx.compose.ui.graphics.vector.ImageVec
 
 @Composable
 private fun DetailSectionTitle(title: String) {
-    Text(title, color = Color(0xFF26364A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    Text(title, color = AppThemeTextColor, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
