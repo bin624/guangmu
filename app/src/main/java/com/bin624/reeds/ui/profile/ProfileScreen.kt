@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import android.widget.Toast
 import android.content.Intent
@@ -92,9 +93,10 @@ fun ProfileScreen(
     onOpenMedia: (MediaDetailTarget) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val systemConfiguration = LocalConfiguration.current
     var showClearCacheDialog by remember { mutableStateOf(false) }
     val appearancePrefs = remember(context) { context.getSharedPreferences("guangmu_appearance", android.content.Context.MODE_PRIVATE) }
-    LaunchedEffect(context) {
+    LaunchedEffect(context, systemConfiguration.uiMode) {
         val mode = appearancePrefs.getString("theme_mode", "system") ?: "system"
         val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         AppThemeDark.value = when (mode) { "dark" -> true; "light" -> false; else -> night }
