@@ -271,7 +271,8 @@ fun ReedsApp() {
                 onBack = { profileDestination = "" },
                 modifier = Modifier.fillMaxSize()
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
-                onOpenMedia = { target -> detailStack = detailStack + target }
+                onOpenMedia = { target -> detailStack = detailStack + target },
+                backdrop = pageBackdrop
             )
         }
 

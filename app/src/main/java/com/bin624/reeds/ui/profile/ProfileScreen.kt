@@ -84,6 +84,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.InnerShadow
+import com.kyant.backdrop.shadow.Shadow
 
 val AppThemeDark = mutableStateOf(false)
 val AppThemeProgress = mutableFloatStateOf(0f)
@@ -200,7 +208,8 @@ fun ProfileDestinationScreen(
     destination: ProfileDestination,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenMedia: (MediaDetailTarget) -> Unit = {}
+    onOpenMedia: (MediaDetailTarget) -> Unit = {},
+    backdrop: Backdrop? = null
 ) {
     var filter by rememberSaveable(destination.name) { mutableStateOf("全部") }
     var creatingPlaylist by rememberSaveable { mutableStateOf(false) }
@@ -210,6 +219,14 @@ fun ProfileDestinationScreen(
     var cachePage by rememberSaveable { mutableStateOf(false) }
     var cacheRefresh by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+    val topBarGlass = if (backdrop != null) Modifier.drawBackdrop(
+        backdrop = backdrop, shape = { CircleShape },
+        effects = { vibrancy(); blur(8.dp.toPx()); lens(10.dp.toPx(), 12.dp.toPx()) },
+        highlight = { Highlight.Default.copy(alpha = 0.58f) },
+        shadow = { Shadow(alpha = 0.14f) },
+        innerShadow = { InnerShadow(radius = 5.dp, alpha = 0.08f) },
+        onDrawSurface = { drawRect(Color.White.copy(alpha = 0.18f)) }
+    ) else Modifier.background(CardWhite)
 
     BackHandler(enabled = (destination == ProfileDestination.PLAYLISTS && selectedPlaylist.isNotEmpty()) || (destination == ProfileDestination.SETTINGS && cachePage)) {
         if (destination == ProfileDestination.PLAYLISTS) selectedPlaylist = "" else cachePage = false
@@ -222,7 +239,7 @@ fun ProfileDestinationScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(CardWhite.copy(alpha = 0.96f))
+                    Modifier.size(40.dp).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape)
                         .noRippleClickable { if (destination == ProfileDestination.SETTINGS && cachePage) cachePage = false else onBack() },
                     contentAlignment = Alignment.Center
                 ) { Text("‹", color = Ink, fontSize = 27.sp) }
@@ -232,7 +249,7 @@ fun ProfileDestinationScreen(
                 Spacer(Modifier.weight(1f))
                 if (destination == ProfileDestination.PLAYLISTS && selectedPlaylist.isEmpty()) {
                     Text("＋ 新建", color = AppThemeAccent.value, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(CardWhite)
+                        modifier = Modifier.then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp))
                             .noRippleClickable { creatingPlaylist = !creatingPlaylist }.padding(horizontal = 13.dp, vertical = 8.dp))
                 }
             }
@@ -309,10 +326,10 @@ fun ProfileDestinationScreen(
                 }
             }
             ProfileDestination.DATA_BASE -> {
-                ResourceConfigManagerScreen(onBack = onBack, mode = "poster")
+                ResourceConfigManagerScreen(onBack = onBack, mode = "poster", backdrop = backdrop)
             }
             ProfileDestination.RULE_REPOSITORY -> {
-                ResourceConfigManagerScreen(onBack = onBack, mode = "rules")
+                ResourceConfigManagerScreen(onBack = onBack, mode = "rules", backdrop = backdrop)
             }
             ProfileDestination.DATA_SYNC -> {
                 WebDavSyncScreen(Modifier.fillMaxSize())
@@ -781,11 +798,19 @@ private val ResourceGroups = listOf(
 private val ResourceTypes = listOf("影视资源采集站", "直播源")
 
 @Composable
-private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all") {
+private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all", backdrop: Backdrop? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
     }
+    val topBarGlass = if (backdrop != null) Modifier.drawBackdrop(
+        backdrop = backdrop, shape = { CircleShape },
+        effects = { vibrancy(); blur(8.dp.toPx()); lens(10.dp.toPx(), 12.dp.toPx()) },
+        highlight = { Highlight.Default.copy(alpha = 0.58f) },
+        shadow = { Shadow(alpha = 0.14f) },
+        innerShadow = { InnerShadow(radius = 5.dp, alpha = 0.08f) },
+        onDrawSurface = { drawRect(Color.White.copy(alpha = 0.18f)) }
+    ) else Modifier.background(CardWhite)
     val resources = remember { mutableStateListOf<ManagedResource>() }
     var page by rememberSaveable { mutableStateOf("list") }
     var selectedTab by rememberSaveable(mode) { mutableStateOf(if (mode == "poster") "海报" else "订阅") }
@@ -1038,15 +1063,14 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape)
-                        .background(CardWhite).noRippleClickable(onBack),
+                    Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable(onBack),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(10.dp))
                 Text(when (mode) { "poster" -> "数据底座"; "rules" -> "规则仓库"; else -> "数据管理" }, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 if (mode != "poster" && (selectedTab == "订阅" || selectedTab == "直播")) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(CardWhite).noRippleClickable {
+                    Box(Modifier.size(38.dp).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable {
                         importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
                     }, contentAlignment = Alignment.Center) { Text("⇧", color = Ink, fontSize = 19.sp) }
                     Spacer(Modifier.width(6.dp))
@@ -1055,8 +1079,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     }, contentAlignment = Alignment.Center) { Text("⇩", color = Ink, fontSize = 19.sp) }
                     Spacer(Modifier.width(6.dp))
                     Box(
-                        Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape)
-                            .background(CardWhite).noRippleClickable { openTabDialog(selectedTab) },
+                        Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable { openTabDialog(selectedTab) },
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Outlined.Add, contentDescription = "添加", tint = Ink, modifier = Modifier.size(23.dp)) }
                 }
