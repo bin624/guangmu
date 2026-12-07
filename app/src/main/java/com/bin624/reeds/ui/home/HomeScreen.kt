@@ -39,6 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.zIndex
 import com.bin624.reeds.ui.profile.AppThemePageBackground
+import com.bin624.reeds.ui.profile.AppThemeTextColor
+import com.bin624.reeds.ui.profile.AppThemeMutedColor
+import com.bin624.reeds.ui.profile.AppThemeFieldSurface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
@@ -614,7 +617,7 @@ fun HomeScreen(
                         ) {
                             Text(
                                 section.title,
-                                color = Color(0xFF24242A),
+                                color = AppThemeTextColor,
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.weight(1f)
@@ -625,7 +628,7 @@ fun HomeScreen(
                             Text(
                                 "暂时没有获取到榜单内容",
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                                color = Color(0xFF8B8790),
+                                color = AppThemeMutedColor,
                                 fontSize = 12.sp
                             )
                         } else {
@@ -651,10 +654,10 @@ fun HomeScreen(
                         androidx.compose.material.CircularProgressIndicator(
                             modifier = Modifier.size(34.dp),
                             strokeWidth = 3.dp,
-                            color = Color(0xFF77717F)
+                            color = AppThemeAccent.value
                         )
                         Spacer(Modifier.height(12.dp))
-                        Text("正在加载首页内容", color = Color(0xFF85818B), fontSize = 12.sp)
+                        Text("正在加载首页内容", color = AppThemeMutedColor, fontSize = 12.sp)
                     } else if (loadFailed) {
                         Text("首页内容暂时无法加载", color = Color(0xFF85818B), fontSize = 13.sp)
                         Spacer(Modifier.height(10.dp))
@@ -664,7 +667,7 @@ fun HomeScreen(
                                 .background(Color.White.copy(alpha = 0.8f))
                                 .clickable { startWeeklyRefresh(true) }
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
-                            color = Color(0xFF55515B), fontSize = 12.sp
+                            color = AppThemeTextColor, fontSize = 12.sp
                         )
                     }
                 }
@@ -789,7 +792,7 @@ private fun RankingPoster(item: DoubanTitle, onClick: () -> Unit) {
         if (posterBitmap != null) {
             Text(
                 item.title,
-                color = Color(0xFF29272E),
+                color = AppThemeTextColor,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
