@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 val AppThemeDark = mutableStateOf(false)
-val AppThemeAccent = mutableStateOf(AppThemeAccent.value)
+val AppThemeAccent = mutableStateOf(Color(0xFF347FD1))
 val AppThemePageBackground: Color get() = if (AppThemeDark.value) Color(0xFF101216) else Color(0xFFF4F5F8)
 val AppThemeTextColor: Color get() = if (AppThemeDark.value) Color(0xFFE9EDF3) else Color(0xFF202631)
 val AppThemeMutedColor: Color get() = if (AppThemeDark.value) Color(0xFFA1AAB8) else Color(0xFF778293)
