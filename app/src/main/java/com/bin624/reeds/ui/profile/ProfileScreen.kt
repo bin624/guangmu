@@ -802,7 +802,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var dialogName by rememberSaveable { mutableStateOf("") }
     var dialogAddress by rememberSaveable { mutableStateOf("") }
     var tmdbEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("tmdb_enabled", false)) }
-    var doubanEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("douban_enabled", true)) }
+    var doubanEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("douban_enabled", !preferences.getBoolean("tmdb_enabled", false))) }
     var doubanCustomBase by rememberSaveable { mutableStateOf(preferences.getString("douban_custom_base", "").orEmpty()) }
     var shortDramaBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_base", "https://duanjubaike.cn/drama/list").orEmpty()) }
     var activeBase by rememberSaveable { mutableStateOf(preferences.getString("active_base", if (preferences.getBoolean("tmdb_enabled", false)) "TMDB" else "豆瓣") ?: "豆瓣") }
