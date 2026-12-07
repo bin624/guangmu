@@ -59,10 +59,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.sin
 
-private val SearchBg = Color(0xFFF1EFF4)
-private val SearchInk = Color(0xFF26364A)
-private val SearchMuted = Color(0xFF7B8798)
-private val SearchAccent = Color(0xFF347FD1)
+private val SearchBg = Color(0xFFF4F6F5)
+private val SearchInk = Color(0xFF253438)
+private val SearchMuted = Color(0xFF7B8C8D)
+private val SearchAccent = Color(0xFF177E80)
 private val searchImageClientLock = Any()
 private val resolvedSearchPosters = ConcurrentHashMap<String, ConfiguredPoster>()
 private object SearchPosterBitmapCache {
@@ -274,7 +274,7 @@ fun SearchScreen(
             Spacer(Modifier.width(9.dp))
             Row(
                 Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(13.dp)).background(Color.White)
-                    .border(1.dp, Color(0xFFE3E9F1), RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
+                    .border(1.dp, Color(0xFFE5EBE9), RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BasicTextField(
@@ -473,7 +473,7 @@ private fun WaveSearchProgress(modifier: Modifier = Modifier) {
         animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
         label = "wave-phase"
     )
-    Canvas(modifier.clip(RoundedCornerShape(50)).background(Color(0xFFDCE8F7))) {
+    Canvas(modifier.clip(RoundedCornerShape(50)).background(Color(0xFFDCEBE8))) {
         val mid = size.height / 2f
         val amp = size.height * 0.34f
         val path = Path()
@@ -490,7 +490,7 @@ private fun WaveSearchProgress(modifier: Modifier = Modifier) {
 private fun SourceFilterItem(title: String, selected: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 2.dp).clip(RoundedCornerShape(9.dp))
-            .background(if (selected) Color(0xFFEAF2FD) else Color.Transparent).clickable(onClick = onClick)
+            .background(if (selected) Color(0xFFE7F2F0) else Color.Transparent).clickable(onClick = onClick)
             .padding(horizontal = 7.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -602,7 +602,7 @@ private fun SubscriptionResultCard(item: SubscriptionMediaResult, onClick: (Stri
     }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.White)
-            .border(1.dp, Color(0xFFE7EAF0), RoundedCornerShape(13.dp)).clickable { onClick(display.title, display.poster) }.padding(8.dp),
+            .border(1.dp, Color(0xFFE5EBE9), RoundedCornerShape(13.dp)).clickable { onClick(display.title, display.poster) }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SearchPoster(display.poster)
@@ -631,11 +631,11 @@ private fun SearchPoster(url: String?) {
         }
     }
     Box(
-        Modifier.size(width = 62.dp, height = 88.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE8EEF6))
-            .border(1.dp, Color(0xFFE1E7EF), RoundedCornerShape(8.dp)),
+        Modifier.size(width = 62.dp, height = 88.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFFE7F2F0))
+            .border(1.dp, Color(0xFFE0E8E6), RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center
     ) {
         bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        if (bitmap == null) Text("暂无海报", color = Color(0xFF9AA5B3), fontSize = 9.sp)
+        if (bitmap == null) Text("暂无海报", color = Color(0xFF91A09F), fontSize = 9.sp)
     }
 }
