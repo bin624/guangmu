@@ -28,6 +28,15 @@ import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Radio
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.TextButton
 import androidx.compose.material.TextField
@@ -124,34 +133,34 @@ fun ProfileScreen(
             Text("观看", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
-                ProfileRow("▤", "历史记录", "自动整理浏览与播放过的影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.HISTORY) }
-                ProfileRow("♡", "我的收藏", "按影片类型自动归类", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.FAVORITES) }
-                ProfileRow("↓", "我的下载", "查看下载任务与本地影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DOWNLOADS) }
+                ProfileRow(Icons.Outlined.History, "历史记录", "自动整理浏览与播放过的影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.HISTORY) }
+                ProfileRow(Icons.Outlined.FavoriteBorder, "我的收藏", "按影片类型自动归类", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.FAVORITES) }
+                ProfileRow(Icons.Outlined.FileDownload, "我的下载", "查看下载任务与本地影片", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DOWNLOADS) }
             }
         }
         item {
             Text("数据管理", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
-                ProfileRow("⇄", "登录同步", "坚果云 WebDAV 数据同步", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DATA_SYNC) }
-                ProfileRow("▦", "数据底座", "TMDB 与豆瓣数据源", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DATA_BASE) }
-                ProfileRow("☷", "规则仓库", "管理订阅与直播规则", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.RULE_REPOSITORY) }
+                ProfileRow(Icons.Outlined.Sync, "登录同步", "坚果云 WebDAV 数据同步", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DATA_SYNC) }
+                ProfileRow(Icons.Outlined.Storage, "数据底座", "正剧与短剧数据源", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.DATA_BASE) }
+                ProfileRow(Icons.Outlined.MenuBook, "规则仓库", "管理订阅与直播规则", Color(0xFF398BE8)) { onOpenDestination(ProfileDestination.RULE_REPOSITORY) }
             }
         }
         item {
             Text("播放器与外观", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
-                ProfileRow("▣", "播放器", "播放器相关设置", Color.Gray) { onOpenDestination(ProfileDestination.PLAYER_SETTINGS) }
-                ProfileRow("◐", "外观", "浅色、深色与主题色", Color.Gray) { onOpenDestination(ProfileDestination.APPEARANCE) }
+                ProfileRow(Icons.Outlined.PlayCircleOutline, "播放器", "播放器相关设置", Color.Gray) { onOpenDestination(ProfileDestination.PLAYER_SETTINGS) }
+                ProfileRow(Icons.Outlined.Palette, "外观", "浅色、深色与主题色", Color.Gray) { onOpenDestination(ProfileDestination.APPEARANCE) }
             }
         }
         item {
             Text("关于", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 3.dp, bottom = 7.dp))
             ProfileGroup("") {
-                ProfileRow("ⓘ", "关于", "光幕应用信息", Color.Gray) { }
-                ProfileRow("⌫", "清理缓存", "清除图片与临时缓存，不影响个人数据", Color.Gray) { showClearCacheDialog = true }
+                ProfileRow(Icons.Outlined.Info, "关于", "光幕应用信息", Color.Gray) { }
+                ProfileRow(Icons.Outlined.DeleteOutline, "清理缓存", "清除图片与临时缓存，不影响个人数据", Color.Gray) { showClearCacheDialog = true }
             }
         }
         item {
@@ -733,11 +742,11 @@ private fun StatItem(value: String, label: String, accent: Color, onClick: () ->
 }
 
 @Composable
-private fun ProfileRow(icon: String, title: String, subtitle: String, accent: Color, onClick: () -> Unit) {
+private fun ProfileRow(icon: ImageVector, title: String, subtitle: String, accent: Color, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFE9E9EC)), contentAlignment = Alignment.Center) {
-            Text(icon, color = Color(0xFF25262B), fontSize = 19.sp, fontWeight = FontWeight.Medium)
+        Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(AccentContainer), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = title, tint = AppThemeAccent.value, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -796,7 +805,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var doubanEnabled by rememberSaveable { mutableStateOf(preferences.getBoolean("douban_enabled", true)) }
     var doubanCustomBase by rememberSaveable { mutableStateOf(preferences.getString("douban_custom_base", "").orEmpty()) }
     var shortDramaBase by rememberSaveable { mutableStateOf(preferences.getString("short_drama_base", "https://duanjubaike.cn/drama/list").orEmpty()) }
-    var activeBase by rememberSaveable { mutableStateOf(if (preferences.getBoolean("tmdb_enabled", false)) "TMDB" else "豆瓣") }
+    var activeBase by rememberSaveable { mutableStateOf(preferences.getString("active_base", if (preferences.getBoolean("tmdb_enabled", false)) "TMDB" else "豆瓣") ?: "豆瓣") }
     var posterEditingSource by rememberSaveable { mutableStateOf("豆瓣") }
     var tmdbCustomBase by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_base", "").orEmpty()) }
     var tmdbCustomKey by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_key", "").orEmpty()) }
@@ -1498,6 +1507,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     enabled = activeBase == "TMDB", modifier = Modifier.weight(1f),
                                     onToggle = {
                                         activeBase = "TMDB"
+                                        preferences.edit().putString("active_base", "TMDB").apply()
                                         tmdbEnabled = true; doubanEnabled = false
                                         preferences.edit().putBoolean("tmdb_enabled", true).putBoolean("douban_enabled", false).apply()
                                         clearHomeWeeklyCache(context)
@@ -1509,6 +1519,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     enabled = activeBase == "豆瓣", modifier = Modifier.weight(1f),
                                     onToggle = {
                                         activeBase = "豆瓣"
+                                        preferences.edit().putString("active_base", "豆瓣").apply()
                                         doubanEnabled = true; tmdbEnabled = false
                                         preferences.edit().putBoolean("douban_enabled", true).putBoolean("tmdb_enabled", false).apply()
                                         clearHomeWeeklyCache(context)
@@ -1528,6 +1539,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     enabled = activeBase == "短剧百科", modifier = Modifier.weight(1f),
                                     onToggle = {
                                         activeBase = "短剧百科"
+                                        preferences.edit().putString("active_base", "短剧百科").apply()
                                         preferences.edit().putString("short_drama_base", shortDramaBase.trim().ifBlank { "https://duanjubaike.cn/drama/list" }).apply()
                                     },
                                     onEdit = { posterEditingSource = "短剧百科"; page = "poster_editor" }
@@ -1819,7 +1831,8 @@ private fun WebDavSyncScreen(modifier: Modifier = Modifier) {
                     val resources = org.json.JSONObject()
                     resourcePrefs.all.filterKeys {
                         it == "items" || it == "tmdb_enabled" || it == "douban_enabled" ||
-                            it == "tmdb_custom_base" || it == "tmdb_custom_key" || it == "douban_custom_base"
+                            it == "tmdb_custom_base" || it == "tmdb_custom_key" || it == "douban_custom_base" ||
+                            it == "short_drama_base" || it == "active_base"
                     }.forEach { (k, v) -> resources.put(k, v) }
                     snapshot.put("resources", resources)
                     val endpoint = if (base.endsWith("/guangmu-sync.json")) base else "$base/guangmu-sync.json"
