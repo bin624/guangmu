@@ -23,7 +23,7 @@ private const val DEFAULT_DRAMA_BASE = "https://duanjubaike.cn/drama/list"
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun ShortDramaScreen(modifier: Modifier = Modifier) {
+fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
     val context = LocalContext.current
     val preferences = remember(context) {
         context.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
@@ -40,7 +40,7 @@ fun ShortDramaScreen(modifier: Modifier = Modifier) {
         preferences.registerOnSharedPreferenceChangeListener(listener)
         onDispose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    AndroidView(
+    if (isActive) AndroidView(
         modifier = modifier.fillMaxSize().background(AppThemePageBackground),
         factory = { viewContext ->
             WebView(viewContext).apply {
