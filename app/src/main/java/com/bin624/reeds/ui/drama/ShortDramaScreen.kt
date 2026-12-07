@@ -164,7 +164,7 @@ fun ShortDramaScreen(modifier: Modifier = Modifier, isActive: Boolean = true) {
         }
 
         // The source page is used only as a catalog transport. The visible interface is native Compose.
-        if (isActive) AndroidView(
+        if (isActive && items.isEmpty()) AndroidView(
             modifier = Modifier.size(1.dp).alpha(0f),
             factory = { viewContext ->
                 WebView(viewContext).apply {

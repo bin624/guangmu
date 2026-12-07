@@ -262,7 +262,7 @@ fun ReedsApp() {
         AnimatedVisibility(
             visible = profileDestination.isNotEmpty() && !liveFullscreen,
             modifier = Modifier.fillMaxSize().zIndex(10f),
-            enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(260, easing = FastOutSlowInEasing)) + fadeIn(tween(260, easing = FastOutSlowInEasing)),
+            enter = slideInHorizontally(initialOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(340, easing = FastOutSlowInEasing)) + fadeIn(tween(260, easing = FastOutSlowInEasing)),
             exit = slideOutHorizontally(targetOffsetX = { fullWidth -> fullWidth }, animationSpec = tween(260, easing = FastOutSlowInEasing)) + fadeOut(tween(260, easing = FastOutSlowInEasing))
         ) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)

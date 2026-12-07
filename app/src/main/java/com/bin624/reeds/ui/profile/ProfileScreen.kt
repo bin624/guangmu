@@ -1064,23 +1064,23 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).shadow(3.dp, CircleShape).clip(CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable(onBack),
+                    Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable(onBack),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(10.dp))
                 Text(when (mode) { "poster" -> "数据底座"; "rules" -> "规则仓库"; else -> "数据管理" }, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
                 if (mode != "poster" && (selectedTab == "订阅" || selectedTab == "直播")) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable {
+                    Box(Modifier.size(38.dp).then(topBarGlass).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable {
                         importLauncher.launch(arrayOf("application/json", "text/*", "*/*"))
                     }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.FileUpload, contentDescription = "导入", tint = Ink, modifier = Modifier.size(21.dp)) }
                     Spacer(Modifier.width(6.dp))
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(CardWhite).noRippleClickable {
+                    Box(Modifier.size(38.dp).then(topBarGlass).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable {
                         exportLauncher.launch(if (selectedTab == "直播") "光幕-直播源.json" else "光幕-订阅源.json")
                     }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.FileDownload, contentDescription = "导出", tint = Ink, modifier = Modifier.size(21.dp)) }
                     Spacer(Modifier.width(6.dp))
                     Box(
-                        Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable { openTabDialog(selectedTab) },
+                        Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable { openTabDialog(selectedTab) },
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Outlined.Add, contentDescription = "添加", tint = Ink, modifier = Modifier.size(23.dp)) }
                 }
