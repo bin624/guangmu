@@ -58,11 +58,16 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.sin
+import com.bin624.reeds.ui.profile.AppThemePageBackground
+import com.bin624.reeds.ui.profile.AppThemeTextColor
+import com.bin624.reeds.ui.profile.AppThemeMutedColor
+import com.bin624.reeds.ui.profile.AppThemeAccent
+import com.bin624.reeds.ui.profile.AppThemeCardSurface
 
-private val SearchBg = Color(0xFFF1EFF4)
-private val SearchInk = Color(0xFF26364A)
-private val SearchMuted = Color(0xFF7B8798)
-private val SearchAccent = Color(0xFF347FD1)
+private val SearchBg get() = AppThemePageBackground
+private val SearchInk get() = AppThemeTextColor
+private val SearchMuted get() = AppThemeMutedColor
+private val SearchAccent get() = AppThemeAccent.value
 private val searchImageClientLock = Any()
 private val resolvedSearchPosters = ConcurrentHashMap<String, ConfiguredPoster>()
 private object SearchPosterBitmapCache {
@@ -267,13 +272,13 @@ fun SearchScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color.White)
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(AppThemeCardSurface)
                     .clickable(onClick = onBack),
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = SearchInk, modifier = Modifier.size(21.dp)) }
             Spacer(Modifier.width(9.dp))
             Row(
-                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(13.dp)).background(Color.White)
+                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(13.dp)).background(AppThemeCardSurface)
                     .border(1.dp, Color(0xFFE3E9F1), RoundedCornerShape(13.dp)).padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -322,7 +327,7 @@ fun SearchScreen(
             if (searchRequested) {
                 Column(
                     Modifier.width(112.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp))
-                        .background(Color.White).padding(vertical = 8.dp)
+                        .background(AppThemeCardSurface).padding(vertical = 8.dp)
                 ) {
                     Text(
                         "订阅源",
@@ -428,7 +433,7 @@ private fun SearchDiscoveryPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (history.isNotEmpty()) item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.White).padding(12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(AppThemeCardSurface).padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("搜索记录", Modifier.weight(1f), color = SearchInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("清空", Modifier.clickable(onClick = onClearHistory).padding(4.dp), color = SearchMuted, fontSize = 11.sp)
@@ -444,7 +449,7 @@ private fun SearchDiscoveryPanel(
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.White).padding(12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(AppThemeCardSurface).padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("搜索热榜", Modifier.weight(1f), color = SearchInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(if (hotLoading) "更新中" else "实时热门", color = SearchMuted, fontSize = 10.sp)
@@ -601,7 +606,7 @@ private fun SubscriptionResultCard(item: SubscriptionMediaResult, onClick: (Stri
         }
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(Color.White)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(AppThemeCardSurface)
             .border(1.dp, Color(0xFFE7EAF0), RoundedCornerShape(13.dp)).clickable { onClick(display.title, display.poster) }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
