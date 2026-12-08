@@ -99,6 +99,8 @@ fun ReedsApp() {
     var liveFullscreen by remember { mutableStateOf(false) }
     var profileDestination by rememberSaveable { mutableStateOf("") }
     var detailStack by remember { mutableStateOf<List<MediaDetailTarget>>(emptyList()) }
+    var lastDetailTarget by remember { mutableStateOf<MediaDetailTarget?>(null) }
+    androidx.compose.runtime.SideEffect { detailStack.lastOrNull()?.let { lastDetailTarget = it } }
     BackHandler(enabled = detailStack.isNotEmpty() || showSearch || profileDestination.isNotEmpty()) {
         when {
             detailStack.isNotEmpty() -> detailStack = detailStack.dropLast(1)
@@ -268,15 +270,15 @@ fun ReedsApp() {
 
         AnimatedVisibility(
             visible = profileDestination.isNotEmpty() && !liveFullscreen,
-            modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
+            modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds().background(PageBackground),
             enter = slideInHorizontally(
                 initialOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(300, easing = FastOutSlowInEasing)
-            ) + fadeIn(tween(300, easing = FastOutSlowInEasing)),
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
+            ),
             exit = slideOutHorizontally(
                 targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(300, easing = FastOutSlowInEasing)
-            ) + fadeOut(tween(300, easing = FastOutSlowInEasing))
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
+            )
         ) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
             ProfileDestinationScreen(
@@ -290,7 +292,18 @@ fun ReedsApp() {
         }
 
 
-        if (showSearch && !liveFullscreen) {
+        AnimatedVisibility(
+            visible = showSearch && !liveFullscreen,
+            modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds().background(PageBackground),
+            enter = slideInHorizontally(
+                initialOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
+            ),
+            exit = slideOutHorizontally(
+                targetOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
+            )
+        ) {
             SearchScreen(
                 onBack = { showSearch = false },
                 onOpenDetail = { item, title, poster ->
@@ -303,19 +316,33 @@ fun ReedsApp() {
                 initialQuery = searchInitialQuery,
                 isActive = detailStack.isEmpty(),
                 backdrop = pageBackdrop,
-                modifier = Modifier.fillMaxSize().zIndex(10f)
+                modifier = Modifier.fillMaxSize().clipToBounds()
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
             )
         }
 
-        if (detailStack.isNotEmpty() && !liveFullscreen) {
-            MediaDetailScreen(
-                target = detailStack.last(),
-                onBack = { detailStack = detailStack.dropLast(1) },
-                onOpenRelated = { detailStack = detailStack + it },
-                modifier = Modifier.fillMaxSize().zIndex(20f)
-                    .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
+        AnimatedVisibility(
+            visible = detailStack.isNotEmpty() && !liveFullscreen,
+            modifier = Modifier.fillMaxSize().zIndex(20f).clipToBounds().background(PageBackground),
+            enter = slideInHorizontally(
+                initialOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
+            ),
+            exit = slideOutHorizontally(
+                targetOffsetX = { fullWidth -> fullWidth },
+                animationSpec = tween(260, easing = FastOutSlowInEasing)
             )
+        ) {
+            val renderTarget = detailStack.lastOrNull() ?: lastDetailTarget
+            if (renderTarget != null) {
+                MediaDetailScreen(
+                    target = renderTarget,
+                    onBack = { detailStack = detailStack.dropLast(1) },
+                    onOpenRelated = { detailStack = detailStack + it },
+                    modifier = Modifier.fillMaxSize().clipToBounds()
+                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
+                )
+            }
         }
     }
 }
