@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.bin624.reeds.ui.profile.AppThemeDark
+import com.bin624.reeds.ui.profile.AppThemeProgress
 import com.bin624.reeds.ui.profile.AppThemeAccent
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
         val themeMode = appearance.getString("theme_mode", "system") ?: "system"
         val systemNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         AppThemeDark.value = when (themeMode) { "dark" -> true; "light" -> false; else -> systemNight }
+        AppThemeProgress.value = if (AppThemeDark.value) 1f else 0f
         val accentHex = appearance.getString("theme_accent", "347FD1") ?: "347FD1"
         AppThemeAccent.value = runCatching {
             androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$accentHex"))
