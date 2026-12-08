@@ -1124,7 +1124,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         editorSheetVisible = false
         val destination = if (returnToPicker) "source_picker" else "list"
         scope.launch {
-            kotlinx.coroutines.delay(280)
+            kotlinx.coroutines.delay(420)
             page = destination
             editorFromPicker = false
         }
@@ -1268,7 +1268,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                                     }.padding(horizontal = 11.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                MediaSourceLogo(resourceType, 54.dp)
+                                                MediaSourceLogo(resourceType, 27.dp)
                                                 Spacer(Modifier.width(10.dp))
                                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                                     Text(when (resourceType) { "Emby" -> "Emby 服务器"; "Jellyfin" -> "Jellyfin 服务器"; "Alist" -> "Alist 挂载"; else -> resourceType },
@@ -1855,8 +1855,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
                         AnimatedVisibility(
                             visible = editorSheetVisible,
-                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280)),
-                            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }, animationSpec = tween(260))
+                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(420)),
+                            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }, animationSpec = tween(420))
                         ) {
                             Column(
                                 Modifier.fillMaxWidth().fillMaxHeight(0.68f)
