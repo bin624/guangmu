@@ -2071,6 +2071,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             }
                         }
                     }
+        }
     if (showConfigDialog) {
         AlertDialog(
             onDismissRequest = { showConfigDialog = false },
