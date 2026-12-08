@@ -880,7 +880,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             for (i in 0 until array.length()) {
                 val item = array.optJSONObject(i) ?: continue
                 val importedType = item.optString("type").ifBlank { expectedType }
-                if (importedType != expectedType) { skipped++; continue }
+                if (if (selectedTab == "直播") importedType != "直播源" else importedType !in ResourceTypes || importedType == "直播源") { skipped++; continue }
                 val itemAddress = item.optString("address").trim()
                 val itemName = item.optString("name").trim()
                 if (itemAddress.isBlank() || itemName.isBlank()) { skipped++; continue }
@@ -1746,8 +1746,11 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         Text("测试", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(AppThemeAccent.value)
                                                 .noRippleClickable {
-                                                    if (item.type == "影视资源采集站") startResourceTest(item.id, "流浪地球")
-                                                    else startLiveTest(item)
+                                                    when (item.type) {
+                                                        "影视资源采集站" -> startResourceTest(item.id, "流浪地球")
+                                                        "直播源" -> startLiveTest(item)
+                                                        else -> Toast.makeText(context, "媒体源配置已保存；该平台的实际连接与播放接入尚未完成", Toast.LENGTH_LONG).show()
+                                                    }
                                                 }
                                                 .padding(horizontal = 12.dp, vertical = 7.dp))
                                         Spacer(Modifier.width(10.dp))
