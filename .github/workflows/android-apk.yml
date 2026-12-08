@@ -57,12 +57,18 @@ jobs:
       - name: Build debug APK
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
+      - name: Prepare uniquely named APK
+        run: |
+          set -euo pipefail
+          APK="$(ls app/build/outputs/apk/debug/*.apk | head -n 1)"
+          cp "$APK" "Reeds-debug-${GITHUB_SHA::7}.apk"
+          sha256sum "Reeds-debug-${GITHUB_SHA::7}.apk"
+
       - name: Upload debug APK
-        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: Reeds-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: Reeds-debug-apk-${{ github.sha }}
+          path: Reeds-debug-${{ github.sha }}.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -71,11 +77,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          APK="$(ls app/build/outputs/apk/debug/*.apk | head -n 1)"
-          cp "$APK" Reeds-debug.apk
-          ls -lh Reeds-debug.apk
+          APK="Reeds-debug-${GITHUB_SHA::7}.apk"
+          test -s "$APK"
+          ls -lh "$APK"
           gh release delete apk-debug --yes --cleanup-tag || true
-          gh release create apk-debug Reeds-debug.apk \
+          gh release create apk-debug "$APK" \
             --title "Debug APK ${GITHUB_SHA::7}" \
             --notes "分支 ${GITHUB_REF_NAME}，提交 ${GITHUB_SHA}，构建于 $(date -u '+%Y-%m-%d %H:%M UTC')" \
             --prerelease
