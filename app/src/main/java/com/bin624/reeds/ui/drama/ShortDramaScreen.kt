@@ -66,6 +66,10 @@ private data class ShortDramaItem(
     val url: String
 )
 
+private object ShortDramaCatalogMemory {
+    @Volatile var snapshot: Pair<List<ShortDramaItem>, Long>? = null
+}
+
 private object ShortDramaImages {
     private val cache = ConcurrentHashMap<String, Bitmap>()
     fun get(url: String): Bitmap? = cache[url]
@@ -76,6 +80,7 @@ private object ShortDramaImages {
 }
 
 private fun readShortDramaCache(context: android.content.Context): Pair<List<ShortDramaItem>, Long> {
+    ShortDramaCatalogMemory.snapshot?.let { if (it.first.isNotEmpty()) return it }
     val prefs = context.getSharedPreferences(SHORT_DRAMA_PREFS, android.content.Context.MODE_PRIVATE)
     val updatedAt = prefs.getLong("updated_at", 0L)
     val raw = prefs.getString("items", "[]").orEmpty()
@@ -100,10 +105,11 @@ private fun readShortDramaCache(context: android.content.Context): Pair<List<Sho
             }
         }
     }.getOrDefault(emptyList())
-    return parsed to updatedAt
+    return (parsed to updatedAt).also { ShortDramaCatalogMemory.snapshot = it }
 }
 
 private fun writeShortDramaCache(context: android.content.Context, items: List<ShortDramaItem>) {
+    ShortDramaCatalogMemory.snapshot = items to System.currentTimeMillis()
     val array = JSONArray()
     items.forEach { item ->
         array.put(
@@ -148,7 +154,7 @@ fun ShortDramaScreen(
     val pagerState = rememberPagerState(pageCount = { featured.size })
 
     LaunchedEffect(isActive, shouldFetch, reloadKey) {
-        if (!isActive || !shouldFetch) return@LaunchedEffect
+        if (!shouldFetch) return@LaunchedEffect
         loading = items.isEmpty()
         error = ""
         delay(45000)
@@ -226,7 +232,7 @@ fun ShortDramaScreen(
 
         // A cached catalog is rendered immediately. The hidden WebView is only mounted for an
         // initial load, an expired cache refresh, or an explicit retry.
-        if (isActive && shouldFetch) {
+        if (shouldFetch) {
             AndroidView(
                 modifier = Modifier.size(1.dp).alpha(0f),
                 factory = { viewContext ->
