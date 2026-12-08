@@ -55,7 +55,7 @@ jobs:
           fi
 
       - name: Restore permanent APK signing key
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && secrets.GM_SIGNING_KEY_BASE64 != ''
         env:
           GM_SIGNING_KEY_BASE64: ${{ secrets.GM_SIGNING_KEY_BASE64 }}
         run: |
