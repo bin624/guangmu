@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.TextButton
 import androidx.compose.material.TextField
@@ -54,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
@@ -78,6 +81,7 @@ import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
 import java.io.File
+import java.io.FileOutputStream
 import com.bin624.reeds.ui.detail.MediaDetailTarget
 import com.bin624.reeds.ui.detail.clearMediaDetailCaches
 import com.bin624.reeds.ui.detail.clearMediaDetailHttpCache
@@ -1765,37 +1769,83 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         }
                     }
                 } else {
-                val baseResources = when (selectedTab) {
-                    "订阅" -> resources.filter { it.type != "直播源" }
-                    "直播" -> resources.filter { it.type == "直播源" }
-                    else -> emptyList()
+                val baseResources by remember(selectedTab) {
+                    derivedStateOf {
+                        when (selectedTab) {
+                            "订阅" -> resources.filter { it.type != "直播源" }
+                            "直播" -> resources.filter { it.type == "直播源" }
+                            else -> emptyList()
+                        }
+                    }
                 }
-                val filteredResources = if (mode == "rules" && mediaSourceQuery.isNotBlank()) {
-                    val query = mediaSourceQuery.trim()
-                    baseResources.filter { it.name.contains(query, true) || it.type.contains(query, true) || it.address.contains(query, true) }
-                } else baseResources
+                val searchableRepository = mode == "rules" || mode == "live"
+                val filteredResources by remember(mode, mediaSourceQuery, selectedTab) {
+                    derivedStateOf {
+                        if (searchableRepository && mediaSourceQuery.isNotBlank()) {
+                            val query = mediaSourceQuery.trim()
+                            baseResources.filter {
+                                it.name.contains(query, true) ||
+                                    it.type.contains(query, true) ||
+                                    it.address.contains(query, true)
+                            }
+                        } else baseResources
+                    }
+                }
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     Column(Modifier.fillMaxSize()) {
-                        if (mode == "rules") {
-                            TextField(
-                                value = mediaSourceQuery,
-                                onValueChange = { mediaSourceQuery = it },
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)
-                                    .clip(RoundedCornerShape(15.dp)),
-                                singleLine = true,
-                                placeholder = { Text("搜索媒体源", color = Muted, fontSize = 13.sp) },
-                                leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null, tint = Muted, modifier = Modifier.size(19.dp)) },
-                                trailingIcon = {
-                                    if (mediaSourceQuery.isNotEmpty()) {
-                                        Text("清除", color = AppThemeAccent.value,
-                                            modifier = Modifier.noRippleClickable { mediaSourceQuery = "" }.padding(8.dp))
-                                    }
-                                },
-                                colors = TextFieldDefaults.textFieldColors(
-                                    backgroundColor = CardWhite, focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent, cursorColor = AppThemeAccent.value
+                        if (searchableRepository) {
+                            val searchShape = RoundedCornerShape(50)
+                            val searchGlass = if (backdrop != null) Modifier.drawBackdrop(
+                                backdrop = backdrop,
+                                shape = { searchShape },
+                                effects = { vibrancy(); blur(8.dp.toPx()); lens(10.dp.toPx(), 12.dp.toPx()) },
+                                highlight = { Highlight.Default.copy(alpha = 0.58f) },
+                                shadow = { Shadow(alpha = 0.14f) },
+                                innerShadow = { InnerShadow(radius = 5.dp, alpha = 0.08f) },
+                                onDrawSurface = { drawRect(Color.White.copy(alpha = 0.18f)) }
+                            ) else Modifier.background(FieldSurface)
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .padding(horizontal = 18.dp, vertical = 8.dp)
+                                    .height(46.dp)
+                                    .then(searchGlass)
+                                    .border(1.dp, Color.White.copy(alpha = 0.58f), searchShape)
+                                    .clip(searchShape)
+                                    .padding(horizontal = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Search,
+                                    contentDescription = "搜索媒体源",
+                                    tint = Muted,
+                                    modifier = Modifier.size(19.dp)
                                 )
-                            )
+                                Spacer(Modifier.width(10.dp))
+                                BasicTextField(
+                                    value = mediaSourceQuery,
+                                    onValueChange = { mediaSourceQuery = it },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = Ink, fontSize = 13.sp),
+                                    decorationBox = { inner ->
+                                        Box {
+                                            if (mediaSourceQuery.isEmpty()) {
+                                                Text("查找名称", color = Muted, fontSize = 12.sp)
+                                            }
+                                            inner()
+                                        }
+                                    }
+                                )
+                                if (mediaSourceQuery.isNotEmpty()) {
+                                    Text(
+                                        "×",
+                                        color = Muted,
+                                        fontSize = 20.sp,
+                                        modifier = Modifier.noRippleClickable { mediaSourceQuery = "" }
+                                            .padding(start = 8.dp)
+                                    )
+                                }
+                            }
                         }
                         LazyColumn(
                             modifier = Modifier.weight(1f),
@@ -1816,18 +1866,18 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         .padding(start = 10.dp, end = 13.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (mode == "rules") {
-                                        androidx.compose.material.Checkbox(
+                                    val selectionMode = (mode == "rules" || mode == "live") && showBulkActions
+                                    if (selectionMode) {
+                                        CircularResourceCheck(
                                             checked = item.id in selectedResourceIds,
                                             onCheckedChange = { checked ->
-                                                selectedResourceIds = if (checked) selectedResourceIds + item.id else selectedResourceIds - item.id
-                                            },
-                                            colors = androidx.compose.material.CheckboxDefaults.colors(
-                                                checkedColor = AppThemeAccent.value, uncheckedColor = Muted
-                                            )
+                                                selectedResourceIds = if (checked) {
+                                                    selectedResourceIds + item.id
+                                                } else {
+                                                    selectedResourceIds - item.id
+                                                }
+                                            }
                                         )
-                                    } else {
-                                        Spacer(Modifier.width(4.dp))
                                     }
                                     Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(item.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
@@ -1835,19 +1885,21 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         Text(item.type, color = AppThemeAccent.value, fontSize = 10.sp)
                                         Text(item.address, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        SourceToggle(item.enabled) {
-                                            val enabled = !item.enabled
-                                            val index = resources.indexOfFirst { it.id == item.id }
-                                            if (index >= 0) resources[index] = resources[index].copy(enabled = enabled)
-                                            persist()
+                                    if (!selectionMode) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                            SourceToggle(item.enabled) {
+                                                val enabled = !item.enabled
+                                                val index = resources.indexOfFirst { it.id == item.id }
+                                                if (index >= 0) resources[index] = resources[index].copy(enabled = enabled)
+                                                persist()
+                                            }
+                                            Icon(
+                                                Icons.Outlined.Edit, contentDescription = "编辑媒体源",
+                                                tint = AppThemeAccent.value,
+                                                modifier = Modifier.size(30.dp).clip(CircleShape)
+                                                    .noRippleClickable { resetEditor(item.type, item) }.padding(6.dp)
+                                            )
                                         }
-                                        Icon(
-                                            Icons.Outlined.Edit, contentDescription = "编辑媒体源",
-                                            tint = AppThemeAccent.value,
-                                            modifier = Modifier.size(30.dp).clip(CircleShape)
-                                                .noRippleClickable { resetEditor(item.type, item) }.padding(6.dp)
-                                        )
                                     }
                                 }
                             }
@@ -1861,60 +1913,67 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         }
                     }
                     }
-                    if (mode == "rules" && filteredResources.isNotEmpty()) {
+                    if (searchableRepository && filteredResources.isNotEmpty()) {
+                        val floatingGlass = if (backdrop != null) Modifier.drawBackdrop(
+                            backdrop = backdrop,
+                            shape = { CircleShape },
+                            effects = { vibrancy(); blur(8.dp.toPx()); lens(10.dp.toPx(), 12.dp.toPx()) },
+                            highlight = { Highlight.Default.copy(alpha = 0.62f) },
+                            shadow = { Shadow(alpha = 0.16f) },
+                            innerShadow = { InnerShadow(radius = 5.dp, alpha = 0.10f) },
+                            onDrawSurface = { drawRect(AppThemeAccent.value.copy(alpha = 0.34f)) }
+                        ) else Modifier.background(AppThemeAccent.value)
                         Column(
                             Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp),
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             if (showBulkActions) {
-                                Row(
-                                    Modifier.clip(RoundedCornerShape(22.dp)).background(CardWhite)
-                                        .border(1.dp, AppOutline, RoundedCornerShape(22.dp)).padding(7.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                Column(
+                                    horizontalAlignment = Alignment.End,
+                                    verticalArrangement = Arrangement.spacedBy(9.dp)
                                 ) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFE16B73))
-                                            .noRippleClickable {
-                                                val count = selectedResourceIds.size
-                                                if (count > 0) {
-                                                    resources.removeAll { it.id in selectedResourceIds }
-                                                    persist()
-                                                    selectedResourceIds = emptySet()
-                                                    showBulkActions = false
-                                                    Toast.makeText(context, "已删除 $count 项", Toast.LENGTH_SHORT).show()
-                                                } else Toast.makeText(context, "请先勾选媒体源", Toast.LENGTH_SHORT).show()
-                                            }, contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除", tint = Color.White)
+                                    GlassResourceAction(backdrop, "删除", Icons.Outlined.DeleteOutline, destructive = true) {
+                                        val count = selectedResourceIds.size
+                                        if (count > 0) {
+                                            resources.removeAll { it.id in selectedResourceIds }
+                                            persist()
+                                            selectedResourceIds = emptySet()
+                                            showBulkActions = false
+                                            Toast.makeText(context, "已删除 $count 项", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            Toast.makeText(context, "请先勾选媒体源", Toast.LENGTH_SHORT).show()
                                         }
-                                        Text("删除", color = Ink, fontSize = 9.sp)
                                     }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Box(Modifier.size(42.dp).clip(CircleShape).background(FieldSurface)
-                                            .noRippleClickable {
-                                                selectedResourceIds = filteredResources.filterNot { it.id in selectedResourceIds }.map { it.id }.toSet()
-                                            }, contentAlignment = Alignment.Center) {
-                                            Text("⇄", color = Ink, fontSize = 20.sp)
-                                        }
-                                        Text("反选", color = Ink, fontSize = 9.sp)
+                                    GlassResourceAction(backdrop, "反选", null) {
+                                        selectedResourceIds = filteredResources
+                                            .filterNot { it.id in selectedResourceIds }
+                                            .map { it.id }.toSet()
                                     }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Box(Modifier.size(42.dp).clip(CircleShape).background(FieldSurface)
-                                            .noRippleClickable {
-                                                selectedResourceIds = filteredResources.map { it.id }.toSet()
-                                            }, contentAlignment = Alignment.Center) {
-                                            Text("✓", color = Ink, fontSize = 19.sp)
-                                        }
-                                        Text("全选", color = Ink, fontSize = 9.sp)
+                                    GlassResourceAction(backdrop, "全选", null) {
+                                        selectedResourceIds = filteredResources.map { it.id }.toSet()
                                     }
                                 }
                             }
                             Box(
-                                Modifier.size(54.dp).shadow(7.dp, CircleShape).clip(CircleShape)
-                                    .background(AppThemeAccent.value).noRippleClickable { showBulkActions = !showBulkActions },
+                                Modifier.size(54.dp)
+                                    .shadow(5.dp, CircleShape)
+                                    .background(AppThemeAccent.value.copy(alpha = 0.38f), CircleShape)
+                                    .then(floatingGlass)
+                                    .border(1.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+                                    .clip(CircleShape)
+                                    .noRippleClickable {
+                                        showBulkActions = !showBulkActions
+                                        if (!showBulkActions) selectedResourceIds = emptySet()
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.Add, contentDescription = "批量操作", tint = Color.White, modifier = Modifier.size(25.dp))
+                                Icon(
+                                    if (showBulkActions) Icons.Outlined.Close else Icons.Outlined.Add,
+                                    contentDescription = if (showBulkActions) "关闭批量操作" else "批量操作",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(25.dp)
+                                )
                             }
                         }
                     }
@@ -2342,18 +2401,49 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
         }
     }
 }
+private object PosterSourceFaviconCache {
+    private val memory = object : android.util.LruCache<String, android.graphics.Bitmap>(8 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap): Int = value.byteCount
+    }
+
+    @Synchronized fun get(domain: String): android.graphics.Bitmap? = memory.get(domain)
+    @Synchronized fun put(domain: String, bitmap: android.graphics.Bitmap) {
+        memory.put(domain, bitmap)
+    }
+}
+
 @Composable
 private fun WebsiteFavicon(domain: String) {
-    val bitmap by produceState<android.graphics.Bitmap?>(null, domain) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(PosterSourceFaviconCache.get(domain), domain) {
+        if (value != null) return@produceState
         value = withContext(Dispatchers.IO) {
-            runCatching {
+            val safeName = domain.replace(Regex("[^A-Za-z0-9.-]"), "_")
+            val cacheFile = File(File(context.cacheDir, "poster_source_icons"), "$safeName.png")
+            val diskCached = if (cacheFile.isFile) {
+                runCatching { BitmapFactory.decodeFile(cacheFile.absolutePath) }.getOrNull()
+            } else null
+            val loaded = diskCached ?: runCatching {
                 val connection = java.net.URL("https://www.google.com/s2/favicons?domain=$domain&sz=128")
                     .openConnection() as java.net.HttpURLConnection
                 connection.connectTimeout = 5000
                 connection.readTimeout = 5000
-                try { connection.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) } }
-                finally { connection.disconnect() }
+                try {
+                    connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                } finally {
+                    connection.disconnect()
+                }
             }.getOrNull()
+            if (loaded != null) {
+                PosterSourceFaviconCache.put(domain, loaded)
+                if (diskCached == null) runCatching {
+                    cacheFile.parentFile?.mkdirs()
+                    FileOutputStream(cacheFile).use {
+                        loaded.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                    }
+                }
+            }
+            loaded
         }
     }
     if (bitmap != null) {
@@ -2390,13 +2480,72 @@ private fun PosterSourceCard(
 }
 
 @Composable
+private fun CircularResourceCheck(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Box(
+        Modifier.size(23.dp)
+            .clip(CircleShape)
+            .background(if (checked) AppThemeAccent.value else Color.Transparent)
+            .border(1.4.dp, if (checked) AppThemeAccent.value else Muted.copy(alpha = 0.75f), CircleShape)
+            .noRippleClickable { onCheckedChange(!checked) },
+        contentAlignment = Alignment.Center
+    ) {
+        if (checked) Text("✓", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun GlassResourceAction(
+    backdrop: Backdrop?,
+    title: String,
+    icon: ImageVector?,
+    destructive: Boolean = false,
+    onClick: () -> Unit
+) {
+    val shape = CircleShape
+    val glass = if (backdrop != null) Modifier.drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = { vibrancy(); blur(7.dp.toPx()); lens(8.dp.toPx(), 10.dp.toPx()) },
+        highlight = { Highlight.Default.copy(alpha = 0.58f) },
+        shadow = { Shadow(alpha = 0.12f) },
+        innerShadow = { InnerShadow(radius = 4.dp, alpha = 0.08f) },
+        onDrawSurface = { drawRect(Color.White.copy(alpha = 0.20f)) }
+    ) else Modifier.background(CardWhite)
+    Row(
+        Modifier.noRippleClickable(onClick).padding(start = 10.dp, end = 2.dp, top = 1.dp, bottom = 1.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Text(title, color = if (destructive) Color(0xFFE16B73) else Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Box(
+            Modifier.size(39.dp).then(glass)
+                .border(1.dp, Color.White.copy(alpha = 0.66f), shape)
+                .clip(shape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (icon != null) {
+                Icon(icon, contentDescription = title,
+                    tint = if (destructive) Color(0xFFE16B73) else AppThemeAccent.value,
+                    modifier = Modifier.size(18.dp))
+            } else {
+                Text(if (title == "反选") "⇄" else "✓",
+                    color = AppThemeAccent.value, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
 private fun SourceToggle(enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.width(44.dp).height(25.dp).clip(RoundedCornerShape(50))
+        Modifier.width(37.dp).height(21.dp).clip(RoundedCornerShape(50))
             .background(if (enabled) AppThemeAccent.value else AppOutline)
             .noRippleClickable(onClick).padding(3.dp),
         contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
-    ) { Box(Modifier.size(19.dp).background(Color.White, CircleShape)) }
+    ) { Box(Modifier.size(15.dp).background(Color.White, CircleShape)) }
 }
 
 @Composable
