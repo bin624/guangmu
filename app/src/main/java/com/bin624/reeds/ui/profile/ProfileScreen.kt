@@ -1861,8 +1861,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     AnimatedVisibility(
         visible = page == "source_picker",
         modifier = Modifier.fillMaxSize().zIndex(8f),
-        enter = slideInVertically(initialOffsetY = { -it }, animationSpec = tween(520)),
-        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(520))
+        enter = slideInVertically(initialOffsetY = { -it }, animationSpec = tween(700)),
+        exit = slideOutVertically(targetOffsetY = { -it }, animationSpec = tween(700))
     ) {
         MediaSourcePickerPage(
             onBack = { page = "list" },
