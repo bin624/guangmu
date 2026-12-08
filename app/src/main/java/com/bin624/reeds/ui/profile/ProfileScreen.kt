@@ -61,6 +61,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import com.caverock.androidsvg.SVG
 import com.bin624.reeds.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -814,19 +815,38 @@ private val ResourceGroups = listOf(
 private val ResourceTypes = ResourceGroups.flatMap { it.second }.distinct()
 
 @Composable
-private fun MediaSourceLogo(type: String) {
-    val index = when (type) {
-        "Emby" -> 0; "Jellyfin" -> 1; "Alist" -> 2; "WebDAV" -> 3
-        "夸克网盘" -> 4; "百度网盘" -> 5; "阿里云盘" -> 6; "UC 网盘" -> 7
-        "115 网盘" -> 8; "天翼云盘" -> 9; "迅雷网盘" -> 10; "123 云盘" -> 11
-        "光鸭云盘" -> 12; "移动云盘" -> 13; else -> 0
+private fun MediaSourceLogo(type: String, size: androidx.compose.ui.unit.Dp = 58.dp) {
+    val iconName = when (type) {
+        "Emby" -> "emby"
+        "Jellyfin" -> "jellyfin"
+        "Alist" -> "alist"
+        "WebDAV" -> "webdav"
+        "夸克网盘" -> "quark"
+        "百度网盘" -> "baidu"
+        "阿里云盘" -> "aliyun"
+        "UC 网盘" -> "uc"
+        "115 网盘" -> "115"
+        "天翼云盘" -> "tianyi"
+        "迅雷网盘" -> "xunlei"
+        "123 云盘" -> "123pan"
+        "光鸭云盘" -> "guangya"
+        "移动云盘" -> "mobile"
+        else -> null
+    }
+    if (iconName == null) {
+        Box(Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(AccentContainer), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Movie, contentDescription = type, tint = AppThemeAccent.value, modifier = Modifier.size(size * 0.52f))
+        }
+        return
     }
     val context = LocalContext.current
-    val atlas = remember(context) { BitmapFactory.decodeResource(context.resources, R.drawable.media_source_logos) }
-    Canvas(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp))) {
-        val source = Rect((index % 4) * 64, (index / 4) * 64, (index % 4 + 1) * 64, (index / 4 + 1) * 64)
-        val destination = RectF(0f, 0f, size.width, size.height)
-        drawContext.canvas.nativeCanvas.drawBitmap(atlas, source, destination, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+    val picture = remember(context, iconName) {
+        context.assets.open("media_source_icons/$iconName.svg").use { input ->
+            SVG.getFromInputStream(input).renderToPicture(512, 512)
+        }
+    }
+    Canvas(Modifier.size(size).clip(RoundedCornerShape(14.dp))) {
+        drawContext.canvas.nativeCanvas.drawPicture(picture, RectF(0f, 0f, size.width, size.height))
     }
 }
 
@@ -1187,60 +1207,67 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             "categories" -> { page = "list" }
 
             "source_picker" -> {
-                val mediaSourceTypes = listOf(
-                    "Emby", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘",
-                    "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘",
-                    "123 云盘", "光鸭云盘", "移动云盘", "影视资源采集站"
+                val pickerGroups = listOf(
+                    Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
+                    Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
+                    Triple("网盘", "添加账号，浏览云端文件", listOf(
+                        "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘",
+                        "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"
+                    )),
+                    Triple("影视采集", "添加影视资源采集站", listOf("影视资源采集站"))
                 )
-                val visibleTypes = mediaSourceTypes.filter { it.contains(mediaSourceQuery.trim(), ignoreCase = true) }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     item {
-                        TextField(
-                            value = mediaSourceQuery,
-                            onValueChange = { mediaSourceQuery = it },
-                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)),
-                            singleLine = true,
-                            placeholder = { Text("搜索媒体源", color = Muted, fontSize = 13.sp) },
-                            leadingIcon = { Text("⌕", color = Muted, fontSize = 22.sp) },
-                            trailingIcon = {
-                                if (mediaSourceQuery.isNotEmpty()) Text("清除", color = AppThemeAccent.value,
-                                    modifier = Modifier.noRippleClickable { mediaSourceQuery = "" }.padding(8.dp))
-                            },
-                            colors = TextFieldDefaults.textFieldColors(
-                                backgroundColor = CardWhite, focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent, cursorColor = AppThemeAccent.value
-                            )
-                        )
+                        Text("选择平台，填写连接信息", color = Muted, fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 1.dp))
                     }
-                    items(visibleTypes) { resourceType ->
-                        Row(
-                            Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(16.dp))
-                                .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(16.dp))
-                                .noRippleClickable {
-                                    resetEditor(resourceType)
-                                    name = resourceType
-                                    editorFromPicker = true
-                                    page = "editor"
-                                }.padding(horizontal = 13.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            MediaSourceLogo(resourceType)
-                            Spacer(Modifier.width(13.dp))
-                            Text(resourceType, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("添加连接  ›", color = Muted, fontSize = 11.sp)
+                    items(pickerGroups) { group ->
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text(group.first, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text(group.second, color = Muted, fontSize = 11.sp)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                group.third.chunked(2).forEach { pair ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        pair.forEach { resourceType ->
+                                            Row(
+                                                Modifier.weight(1f).height(104.dp).clip(RoundedCornerShape(19.dp))
+                                                    .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
+                                                    .noRippleClickable {
+                                                        resetEditor(resourceType)
+                                                        name = resourceType
+                                                        editorFromPicker = true
+                                                        page = "editor"
+                                                    }.padding(horizontal = 11.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                MediaSourceLogo(resourceType, 54.dp)
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Text(
+                                                        when (resourceType) {
+                                                            "Emby" -> "Emby 服务器"
+                                                            "Jellyfin" -> "Jellyfin 服务器"
+                                                            "Alist" -> "Alist 挂载"
+                                                            else -> resourceType
+                                                        },
+                                                        color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 2, overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text("添加连接", color = Muted, fontSize = 10.sp)
+                                                }
+                                            }
+                                        }
+                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
                         }
-                    }
-                    item {
-                        Text(
-                            if (mediaSourceQuery.isBlank()) "已加载完全部源" else "已显示全部命中",
-                            color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
-                        )
                     }
                 }
             }
@@ -1738,19 +1765,49 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         }
                     }
                 } else {
-                val filteredResources = when (selectedTab) {
+                val baseResources = when (selectedTab) {
                     "订阅" -> resources.filter { it.type != "直播源" }
                     "直播" -> resources.filter { it.type == "直播源" }
                     else -> emptyList()
                 }
+                val filteredResources = if (mode == "rules" && mediaSourceQuery.isNotBlank()) {
+                    val query = mediaSourceQuery.trim()
+                    baseResources.filter { it.name.contains(query, true) || it.type.contains(query, true) || it.address.contains(query, true) }
+                } else baseResources
                 Box(Modifier.fillMaxWidth().weight(1f)) {
-                    if (filteredResources.isEmpty()) {
-                        ConfigEmptyState()
-                    } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 112.dp),
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 112.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        if (mode == "rules") {
+                            item {
+                                TextField(
+                                    value = mediaSourceQuery,
+                                    onValueChange = { mediaSourceQuery = it },
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)),
+                                    singleLine = true,
+                                    placeholder = { Text("搜索媒体源", color = Muted, fontSize = 13.sp) },
+                                    leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null, tint = Muted, modifier = Modifier.size(19.dp)) },
+                                    trailingIcon = {
+                                        if (mediaSourceQuery.isNotEmpty()) {
+                                            Text("清除", color = AppThemeAccent.value,
+                                                modifier = Modifier.noRippleClickable { mediaSourceQuery = "" }.padding(8.dp))
+                                        }
+                                    },
+                                    colors = TextFieldDefaults.textFieldColors(
+                                        backgroundColor = CardWhite, focusedIndicatorColor = Color.Transparent,
+                                        unfocusedIndicatorColor = Color.Transparent, cursorColor = AppThemeAccent.value
+                                    )
+                                )
+                            }
+                        }
+                        if (filteredResources.isEmpty()) {
+                            item {
+                                if (baseResources.isEmpty()) ConfigEmptyState()
+                                else Text("没有找到匹配的媒体源", color = Muted, fontSize = 12.sp,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), textAlign = TextAlign.Center)
+                            }
+                        } else {
                             items(filteredResources, key = { it.id }) { item ->
                                 Row(
                                     Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(15.dp))
@@ -1793,6 +1850,13 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     }
                                 }
                             }
+                        }
+                        item {
+                            Text(
+                                if (mediaSourceQuery.isBlank() || mode != "rules") "已加载完全部源" else "已显示全部命中",
+                                color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
+                            )
                         }
                     }
                     if (mode == "rules" && filteredResources.isNotEmpty()) {
