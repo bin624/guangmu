@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.TextButton
 import androidx.compose.material.TextField
@@ -1360,6 +1361,35 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         }
                     }
                     item {
+                        Text(
+                            "测试连接",
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FieldSurface)
+                                .noRippleClickable {
+                                    if (name.isBlank() || address.isBlank()) {
+                                        Toast.makeText(context, "请先填写名称和连接地址", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val testItem = ManagedResource(
+                                            editingId ?: System.currentTimeMillis(), type, name.trim(), address.trim(),
+                                            remark.trim(), account.trim(), secret.trim(),
+                                            resources.firstOrNull { it.id == editingId }?.format.orEmpty(),
+                                            resources.firstOrNull { it.id == editingId }?.driveProviders.orEmpty(),
+                                            resources.firstOrNull { it.id == editingId }?.driveStatuses.orEmpty(),
+                                            resources.firstOrNull { it.id == editingId }?.enabled ?: true
+                                        )
+                                        val existingIndex = resources.indexOfFirst { it.id == editingId }
+                                        if (existingIndex >= 0) resources[existingIndex] = testItem else resources.add(testItem)
+                                        persist()
+                                        when (type) {
+                                            "影视资源采集站" -> startResourceTest(testItem.id, "流浪地球")
+                                            "直播源" -> startLiveTest(testItem)
+                                            else -> Toast.makeText(context, "该平台暂未接入在线测试", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }.padding(vertical = 13.dp),
+                            color = AppThemeAccent.value, textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    item {
                         Row(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1711,96 +1741,108 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     "直播" -> resources.filter { it.type == "直播源" }
                     else -> emptyList()
                 }
-                if (filteredResources.isEmpty()) {
-                    ConfigEmptyState()
-                } else {
-                    LazyColumn(
-                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 35.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(filteredResources, key = { it.id }) { item ->
-                            var revealed by remember(item.id) { mutableStateOf(false) }
-                            val actionWidth = 144.dp
-                            val actionWidthPx = with(LocalDensity.current) { actionWidth.toPx() }
-                            val swipeOffset = remember(item.id) { Animatable(0f) }
-                            val swipeScope = rememberCoroutineScope()
-                            Box(Modifier.fillMaxWidth().heightIn(min = 72.dp).clip(RoundedCornerShape(17.dp))) {
+                Box(Modifier.fillMaxWidth().weight(1f)) {
+                    if (filteredResources.isEmpty()) {
+                        ConfigEmptyState()
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 112.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            items(filteredResources, key = { it.id }) { item ->
                                 Row(
-                                    Modifier.align(Alignment.CenterEnd).width(actionWidth).height(72.dp)
-                                        .background(FieldSurface),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                    Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(15.dp))
+                                        .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(15.dp))
+                                        .padding(start = 10.dp, end = 13.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(Modifier.weight(1f).fillMaxHeight().clickable {
-                                        revealed = false
-                                        resetEditor(item.type, item)
-                                    }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Text("编辑", color = AppThemeAccent.value, fontSize = 12.sp)
-                                    }
-                                    Column(Modifier.weight(1f).fillMaxHeight()
-                                        .clip(RoundedCornerShape(topEnd = 17.dp, bottomEnd = 17.dp))
-                                        .background(Color(0xFFCE6670))
-                                        .clickable { revealed = false; pendingDeleteResource = item },
-                                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                        Text("删除", color = Color.White, fontSize = 12.sp)
-                                    }
-                                }
-                                Column(
-                                    Modifier.fillMaxWidth().graphicsLayer { translationX = swipeOffset.value; alpha = 1f }
-                                        .clip(if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
-                                        .background(CardWhite)
-                                        .border(1.dp, AppOutline, if (swipeOffset.value < -1f) RoundedCornerShape(topStart = 17.dp, bottomStart = 17.dp, topEnd = 0.dp, bottomEnd = 0.dp) else RoundedCornerShape(17.dp))
-                                        .pointerInput(item.id) {
-                                            detectHorizontalDragGestures(
-                                                onHorizontalDrag = { change, amount ->
-                                                    change.consume()
-                                                    swipeScope.launch {
-                                                        swipeOffset.snapTo((swipeOffset.value + amount).coerceIn(-actionWidthPx, 0f))
-                                                    }
-                                                },
-                                                onDragEnd = {
-                                                    swipeScope.launch {
-                                                        val open = swipeOffset.value < -(actionWidthPx * 0.45f)
-                                                        revealed = open
-                                                        swipeOffset.animateTo(if (open) -actionWidthPx else 0f, animationSpec = tween(180))
-                                                    }
-                                                },
-                                                onDragCancel = {
-                                                    swipeScope.launch {
-                                                        swipeOffset.animateTo(if (revealed) -actionWidthPx else 0f, animationSpec = tween(180))
-                                                    }
-                                                }
-                                            )
-                                        }.heightIn(min = 72.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    androidx.compose.material.Checkbox(
+                                        checked = item.id in selectedResourceIds,
+                                        onCheckedChange = { checked ->
+                                            selectedResourceIds = if (checked) selectedResourceIds + item.id else selectedResourceIds - item.id
+                                        },
+                                        colors = androidx.compose.material.CheckboxDefaults.colors(
+                                            checkedColor = AppThemeAccent.value, uncheckedColor = Muted
+                                        )
+                                    )
+                                    Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(item.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Spacer(Modifier.width(10.dp))
-                                        val toggleShape = RoundedCornerShape(50)
-                                            val toggleColor = if (item.enabled) AppThemeAccent.value else AppOutline
-                                            Box(
-                                                Modifier.width(42.dp).height(24.dp).clip(toggleShape).background(toggleColor)
-                                                    .noRippleClickable {
-                                                        val enabled = !item.enabled
-                                                        val index = resources.indexOfFirst { it.id == item.id }
-                                                        if (index >= 0) resources[index] = resources[index].copy(enabled = enabled)
-                                                        persist()
-                                                        Toast.makeText(context, if (enabled) "订阅已启用" else "订阅已停用", Toast.LENGTH_SHORT).show()
-                                                    }.padding(3.dp),
-                                                contentAlignment = if (item.enabled) Alignment.CenterEnd else Alignment.CenterStart
-                                            ) {
-                                                Box(Modifier.size(18.dp).shadow(1.dp, CircleShape).background(Color.White, CircleShape))
-                                            }
-                                    }
-                                    if (item.type != "影视资源采集站") {
-                                        Spacer(Modifier.height(5.dp))
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(item.type, color = AppThemeAccent.value, fontSize = 10.sp)
-                                        Spacer(Modifier.height(5.dp))
-                                        Text(item.address, color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text(item.address, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        SourceToggle(item.enabled) {
+                                            val enabled = !item.enabled
+                                            val index = resources.indexOfFirst { it.id == item.id }
+                                            if (index >= 0) resources[index] = resources[index].copy(enabled = enabled)
+                                            persist()
+                                        }
+                                        Icon(
+                                            Icons.Outlined.Edit, contentDescription = "编辑媒体源",
+                                            tint = AppThemeAccent.value,
+                                            modifier = Modifier.size(30.dp).clip(CircleShape)
+                                                .noRippleClickable { resetEditor(item.type, item) }.padding(6.dp)
+                                        )
                                     }
                                 }
+                            }
+                        }
+                    }
+                    if (mode == "rules" && filteredResources.isNotEmpty()) {
+                        Column(
+                            Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 18.dp),
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (showBulkActions) {
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(22.dp)).background(CardWhite)
+                                        .border(1.dp, AppOutline, RoundedCornerShape(22.dp)).padding(7.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(Modifier.size(42.dp).clip(CircleShape).background(Color(0xFFE16B73))
+                                            .noRippleClickable {
+                                                val count = selectedResourceIds.size
+                                                if (count > 0) {
+                                                    resources.removeAll { it.id in selectedResourceIds }
+                                                    persist()
+                                                    selectedResourceIds = emptySet()
+                                                    showBulkActions = false
+                                                    Toast.makeText(context, "已删除 $count 项", Toast.LENGTH_SHORT).show()
+                                                } else Toast.makeText(context, "请先勾选媒体源", Toast.LENGTH_SHORT).show()
+                                            }, contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除", tint = Color.White)
+                                        }
+                                        Text("删除", color = Ink, fontSize = 9.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(Modifier.size(42.dp).clip(CircleShape).background(FieldSurface)
+                                            .noRippleClickable {
+                                                selectedResourceIds = filteredResources.filterNot { it.id in selectedResourceIds }.map { it.id }.toSet()
+                                            }, contentAlignment = Alignment.Center) {
+                                            Text("⇄", color = Ink, fontSize = 20.sp)
+                                        }
+                                        Text("反选", color = Ink, fontSize = 9.sp)
+                                    }
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(Modifier.size(42.dp).clip(CircleShape).background(FieldSurface)
+                                            .noRippleClickable {
+                                                selectedResourceIds = filteredResources.map { it.id }.toSet()
+                                            }, contentAlignment = Alignment.Center) {
+                                            Text("✓", color = Ink, fontSize = 19.sp)
+                                        }
+                                        Text("全选", color = Ink, fontSize = 9.sp)
+                                    }
+                                }
+                            }
+                            Box(
+                                Modifier.size(54.dp).shadow(7.dp, CircleShape).clip(CircleShape)
+                                    .background(AppThemeAccent.value).noRippleClickable { showBulkActions = !showBulkActions },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Outlined.Add, contentDescription = "批量操作", tint = Color.White, modifier = Modifier.size(25.dp))
                             }
                         }
                     }
