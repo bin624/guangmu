@@ -1775,32 +1775,33 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     baseResources.filter { it.name.contains(query, true) || it.type.contains(query, true) || it.address.contains(query, true) }
                 } else baseResources
                 Box(Modifier.fillMaxWidth().weight(1f)) {
-                    LazyColumn(
-                        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 112.dp),
+                    Column(Modifier.fillMaxSize()) {
+                        if (mode == "rules") {
+                            TextField(
+                                value = mediaSourceQuery,
+                                onValueChange = { mediaSourceQuery = it },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp)
+                                    .clip(RoundedCornerShape(15.dp)),
+                                singleLine = true,
+                                placeholder = { Text("搜索媒体源", color = Muted, fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null, tint = Muted, modifier = Modifier.size(19.dp)) },
+                                trailingIcon = {
+                                    if (mediaSourceQuery.isNotEmpty()) {
+                                        Text("清除", color = AppThemeAccent.value,
+                                            modifier = Modifier.noRippleClickable { mediaSourceQuery = "" }.padding(8.dp))
+                                    }
+                                },
+                                colors = TextFieldDefaults.textFieldColors(
+                                    backgroundColor = CardWhite, focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent, cursorColor = AppThemeAccent.value
+                                )
+                            )
+                        }
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 112.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        if (mode == "rules") {
-                            item {
-                                TextField(
-                                    value = mediaSourceQuery,
-                                    onValueChange = { mediaSourceQuery = it },
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)),
-                                    singleLine = true,
-                                    placeholder = { Text("搜索媒体源", color = Muted, fontSize = 13.sp) },
-                                    leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null, tint = Muted, modifier = Modifier.size(19.dp)) },
-                                    trailingIcon = {
-                                        if (mediaSourceQuery.isNotEmpty()) {
-                                            Text("清除", color = AppThemeAccent.value,
-                                                modifier = Modifier.noRippleClickable { mediaSourceQuery = "" }.padding(8.dp))
-                                        }
-                                    },
-                                    colors = TextFieldDefaults.textFieldColors(
-                                        backgroundColor = CardWhite, focusedIndicatorColor = Color.Transparent,
-                                        unfocusedIndicatorColor = Color.Transparent, cursorColor = AppThemeAccent.value
-                                    )
-                                )
-                            }
-                        }
                         if (filteredResources.isEmpty()) {
                             item {
                                 if (baseResources.isEmpty()) ConfigEmptyState()
@@ -1858,6 +1859,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
                             )
                         }
+                    }
                     }
                     if (mode == "rules" && filteredResources.isNotEmpty()) {
                         Column(
