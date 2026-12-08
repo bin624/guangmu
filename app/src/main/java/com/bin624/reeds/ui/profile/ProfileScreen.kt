@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
@@ -1126,7 +1128,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     }
 
     Column(Modifier.fillMaxSize().background(PageBg).statusBarsPadding()) {
-        if (page == "list") {
+        if (page == "list" || page == "source_picker" || page == "editor") {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1153,8 +1155,10 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 mediaSourceQuery = ""
                                 editorFromPicker = false
                                 page = "source_picker"
+                            } else if (mode == "live") {
+                                resetEditor("直播源")
                             } else {
-                                openTabDialog(if (mode == "live") "直播" else selectedTab)
+                                openTabDialog(selectedTab)
                             }
                         },
                         contentAlignment = Alignment.Center
@@ -1211,6 +1215,17 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             "categories" -> { page = "list" }
 
             "source_picker" -> {
+                Dialog(
+                    onDismissRequest = { page = "list" },
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        Column(
+                            Modifier.fillMaxWidth().fillMaxHeight(0.68f)
+                                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                                .background(PageBg)
+                        ) {
+                            ResourceSheetHeader("添加媒体源") { page = "list" }
                 val pickerGroups = listOf(
                     Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
                     Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
@@ -1273,6 +1288,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             }
                         }
                     }
+                        }
+                    }
                 }
             }
 
@@ -1320,6 +1337,19 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             }
 
             "editor" -> {
+                Dialog(
+                    onDismissRequest = { page = if (editorFromPicker) "source_picker" else "list" },
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                        Column(
+                            Modifier.fillMaxWidth().fillMaxHeight(0.68f)
+                                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                                .background(PageBg)
+                        ) {
+                            ResourceSheetHeader(if (editingId == null) "添加$type" else "编辑$type") {
+                                page = if (editorFromPicker) "source_picker" else "list"
+                            }
                 val isSimpleSource = type == "直播源"
                 val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")
                 val addressLabel = when (type) {
@@ -1474,6 +1504,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 textAlign = TextAlign.Center,
                                 fontSize = 13.sp
                             )
+                        }
+                    }
                         }
                     }
                 }
@@ -1847,25 +1879,37 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 }
                             }
                         }
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 112.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
-                    ) {
-                        if (filteredResources.isEmpty()) {
-                            item {
-                                if (baseResources.isEmpty()) ConfigEmptyState()
-                                else Text("没有找到匹配的媒体源", color = Muted, fontSize = 12.sp,
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), textAlign = TextAlign.Center)
+                        if (baseResources.isEmpty()) {
+                            RepositoryEmptyState(
+                                modifier = Modifier.weight(1f),
+                                onAdd = {
+                                    if (mode == "rules") {
+                                        mediaSourceQuery = ""
+                                        editorFromPicker = false
+                                        page = "source_picker"
+                                    } else {
+                                        resetEditor("直播源")
+                                    }
+                                }
+                            )
+                        } else if (filteredResources.isEmpty()) {
+                            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text("没有找到匹配的媒体源", color = Muted, fontSize = 12.sp)
                             }
                         } else {
-                            items(filteredResources, key = { it.id }) { item ->
-                                Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 76.dp).clip(RoundedCornerShape(15.dp))
-                                        .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(15.dp))
-                                        .padding(start = 10.dp, end = 13.dp, top = 8.dp, bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 112.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                items(filteredResources, key = { it.id }) { item ->
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Row(
+                                        Modifier.fillMaxWidth(0.8f).heightIn(min = 76.dp).clip(RoundedCornerShape(15.dp))
+                                            .background(CardWhite)
+                                            .padding(start = 10.dp, end = 13.dp, top = 8.dp, bottom = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                     val selectionMode = (mode == "rules" || mode == "live") && showBulkActions
                                     if (selectionMode) {
                                         CircularResourceCheck(
@@ -1901,17 +1945,18 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                             )
                                         }
                                     }
+                                    }
+                                    }
+                                }
+                                item {
+                                    Text(
+                                        if (mediaSourceQuery.isBlank() || mode != "rules") "已加载完全部源" else "已显示全部命中",
+                                        color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
+                                    )
                                 }
                             }
                         }
-                        item {
-                            Text(
-                                if (mediaSourceQuery.isBlank() || mode != "rules") "已加载完全部源" else "已显示全部命中",
-                                color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
-                            )
-                        }
-                    }
                     }
                     if (searchableRepository && filteredResources.isNotEmpty()) {
                         val floatingGlass = if (backdrop != null) Modifier.drawBackdrop(
@@ -2063,6 +2108,42 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     }
 }
 
+
+@Composable
+private fun ResourceSheetHeader(title: String, onBack: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(38.dp).clip(CircleShape).background(CardWhite).noRippleClickable(onBack),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(20.dp)) }
+        Spacer(Modifier.width(12.dp))
+        Text(title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun RepositoryEmptyState(modifier: Modifier = Modifier, onAdd: () -> Unit) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(Modifier.size(82.dp).clip(CircleShape).background(AccentContainer), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Storage, contentDescription = null, tint = AppThemeAccent.value, modifier = Modifier.size(38.dp))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("还没有任何源", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(7.dp))
+        Text("添加媒体源即可观看", color = Muted, fontSize = 12.sp)
+        Spacer(Modifier.height(20.dp))
+        Box(Modifier.clip(CircleShape).background(AppThemeAccent.value).noRippleClickable(onAdd).padding(horizontal = 25.dp, vertical = 11.dp)) {
+            Text("添加媒体源", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
 
 private fun encryptWebDavPassword(context: android.content.Context, value: String): String {
     if (value.isEmpty()) return ""
