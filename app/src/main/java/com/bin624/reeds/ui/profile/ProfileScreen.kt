@@ -792,14 +792,59 @@ private data class ManagedResource(
 private val DriveProviders = listOf("115 网盘", "百度网盘", "阿里云盘", "夸克网盘", "123 云盘", "移动云盘", "天翼云盘", "UC 网盘")
 
 private val ResourceGroups = listOf(
-    "媒体服务器" to listOf("Emby", "Jellyfin", "飞牛影视"),
+    "媒体服务器" to listOf("Emby", "Jellyfin"),
     "文件服务" to listOf("Alist", "WebDAV"),
-    "网盘" to listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘", "移动云盘"),
+    "网盘" to listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"),
     "影视采集" to listOf("影视资源采集站"),
     "电视直播" to listOf("直播源")
 )
 
 private val ResourceTypes = ResourceGroups.flatMap { it.second }.distinct()
+
+@Composable
+private fun MediaSourceLogo(type: String) {
+    val colors = when (type) {
+        "Emby" -> listOf(Color(0xFF2DA979), Color(0xFF1F8B62))
+        "Jellyfin" -> listOf(Color(0xFF7365E8), Color(0xFF5B4ECD))
+        "Alist" -> listOf(Color(0xFF5086EE), Color(0xFF3D71D8))
+        "WebDAV" -> listOf(Color(0xFFB08D6E), Color(0xFF9A7658))
+        "夸克网盘" -> listOf(Color(0xFF45CDC4), Color(0xFF2C9EB8))
+        "百度网盘" -> listOf(Color(0xFF4273EA), Color(0xFF3160D8))
+        "阿里云盘" -> listOf(Color(0xFFF68B6E), Color(0xFFE65B52))
+        "UC 网盘" -> listOf(Color(0xFFFFBC66), Color(0xFFF28B3E))
+        "115 网盘" -> listOf(Color(0xFF7184E6), Color(0xFF5C6ED4))
+        "天翼云盘" -> listOf(Color(0xFF45A4EC), Color(0xFF2C85D6))
+        "迅雷网盘" -> listOf(Color(0xFF5FA8FF), Color(0xFF3166D8))
+        "123 云盘" -> listOf(Color(0xFF5C85EE), Color(0xFF4A72DE))
+        "光鸭云盘" -> listOf(Color(0xFFF8BC57), Color(0xFFEEA83F))
+        "移动云盘" -> listOf(Color(0xFF4585F0), Color(0xFF3670DC))
+        else -> listOf(Color(0xFF347FD1), Color(0xFF245FA8))
+    }
+    val mark = when (type) {
+        "Emby" -> "▶"
+        "Jellyfin" -> "△"
+        "Alist" -> "A"
+        "WebDAV" -> "☁"
+        "夸克网盘" -> "Q"
+        "百度网盘" -> "爪"
+        "阿里云盘" -> "∞"
+        "UC 网盘" -> "U"
+        "115 网盘" -> "115"
+        "天翼云盘" -> "翼"
+        "迅雷网盘" -> "✦"
+        "123 云盘" -> "123"
+        "光鸭云盘" -> "鸭"
+        "移动云盘" -> "云"
+        else -> "影"
+    }
+    Box(
+        Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+            .background(Brush.linearGradient(colors)),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(mark, color = Color.White, fontSize = if (mark.length > 1) 12.sp else 22.sp, fontWeight = FontWeight.Bold)
+    }
+}
 
 @Composable
 private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all", backdrop: Backdrop? = null) {
@@ -1155,9 +1200,9 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 
             "source_picker" -> {
                 val groups = listOf(
-                    "媒体服务器" to listOf("Emby", "Jellyfin", "飞牛影视"),
+                    "媒体服务器" to listOf("Emby", "Jellyfin"),
                     "文件服务" to listOf("Alist", "WebDAV"),
-                    "网盘" to listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘", "移动云盘"),
+                    "网盘" to listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"),
                     "影视采集" to listOf("影视资源采集站")
                 )
                 LazyColumn(
@@ -1176,7 +1221,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 types.chunked(2).forEach { rowTypes ->
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         rowTypes.forEach { resourceType ->
-                                            Column(
+                                            Row(
                                                 Modifier.weight(1f).height(92.dp)
                                                     .clip(RoundedCornerShape(18.dp))
                                                     .background(CardWhite)
@@ -1187,13 +1232,17 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                                         editorFromPicker = true
                                                         page = "editor"
                                                     }
-                                                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                                                verticalArrangement = Arrangement.Center
+                                                    .padding(horizontal = 11.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text(resourceType, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Spacer(Modifier.height(6.dp))
-                                                Text("添加连接", color = Muted, fontSize = 11.sp)
+                                                MediaSourceLogo(resourceType)
+                                                Spacer(Modifier.width(9.dp))
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                                    Text(resourceType, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 15.sp)
+                                                    Spacer(Modifier.height(5.dp))
+                                                    Text("添加连接", color = Muted, fontSize = 10.sp)
+                                                }
                                             }
                                         }
                                         if (rowTypes.size == 1) Spacer(Modifier.weight(1f))
@@ -1251,12 +1300,12 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 
             "editor" -> {
                 val isSimpleSource = type == "直播源"
-                val hasCredentials = type in listOf("Emby", "飞牛影视", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘", "移动云盘")
+                val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")
                 val addressLabel = when (type) {
                     "直播源" -> "直播源地址"
-                    "Emby", "飞牛影视", "Jellyfin" -> "服务器地址"
+                    "Emby", "Jellyfin" -> "服务器地址"
                     "Alist", "WebDAV" -> "服务地址"
-                    "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘", "移动云盘" -> "授权/连接地址"
+                    "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘" -> "授权/连接地址"
                     "影视资源采集站" -> "接口地址"
                     else -> "连接地址"
                 }
