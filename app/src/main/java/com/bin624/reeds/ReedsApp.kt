@@ -273,11 +273,11 @@ fun ReedsApp() {
             modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
             enter = slideInHorizontally(
                 initialOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                animationSpec = tween(420, easing = FastOutSlowInEasing)
             ),
             exit = slideOutHorizontally(
                 targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                animationSpec = tween(420, easing = FastOutSlowInEasing)
             )
         ) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
@@ -297,11 +297,11 @@ fun ReedsApp() {
             modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
             enter = slideInHorizontally(
                 initialOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                animationSpec = tween(420, easing = FastOutSlowInEasing)
             ),
             exit = slideOutHorizontally(
                 targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                animationSpec = tween(420, easing = FastOutSlowInEasing)
             )
         ) {
             SearchScreen(
@@ -326,11 +326,11 @@ fun ReedsApp() {
             modifier = Modifier.fillMaxSize().zIndex(20f).clipToBounds().background(PageBackground),
             enter = slideInHorizontally(
                 initialOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                animationSpec = tween(420, easing = FastOutSlowInEasing)
             ),
             exit = slideOutHorizontally(
                 targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(260, easing = FastOutSlowInEasing)
+                animationSpec = tween(420, easing = FastOutSlowInEasing)
             )
         ) {
             val renderTarget = detailStack.lastOrNull() ?: lastDetailTarget

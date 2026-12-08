@@ -7,8 +7,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,11 +79,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
@@ -1124,7 +1126,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         editorSheetVisible = false
         val destination = if (returnToPicker) "source_picker" else "list"
         scope.launch {
-            kotlinx.coroutines.delay(420)
+            kotlinx.coroutines.delay(if (mode == "rules") 460L else 540L)
             page = destination
             editorFromPicker = false
         }
@@ -1142,20 +1144,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         }
     }
 
-    val pageSlideProgress = remember { Animatable(0f) }
-    var previousAnimatedPage by remember { mutableStateOf(page) }
-    LaunchedEffect(page) {
-        val enteringOrLeavingPicker = (previousAnimatedPage == "source_picker") != (page == "source_picker")
-        if (enteringOrLeavingPicker) {
-            pageSlideProgress.snapTo(if (page == "source_picker") -1f else 1f)
-            pageSlideProgress.animateTo(0f, animationSpec = tween(420))
-        }
-        previousAnimatedPage = page
-    }
-
     Column(
         Modifier.fillMaxSize()
-            .graphicsLayer { translationY = pageSlideProgress.value * size.height }
             .background(PageBg)
             .statusBarsPadding()
     ) {
@@ -1249,7 +1239,11 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             }
         }
 
-        when (if (page == "editor") if (editorFromPicker) "source_picker" else "list" else page) {
+        when (when (page) {
+            "source_picker" -> "list"
+            "editor" -> if (editorFromPicker) "source_picker" else "list"
+            else -> page
+        }) {
             "categories" -> { page = "list" }
 
             "source_picker" -> {
@@ -1863,23 +1857,64 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             }
         }
     }
-    if (page == "editor") {
-                Dialog(
-                    onDismissRequest = { closeEditor() },
-                    properties = DialogProperties(usePlatformDefaultWidth = false)
-                ) {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
-                        AnimatedVisibility(
-                            visible = editorSheetVisible,
-                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(420)),
-                            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }, animationSpec = tween(420))
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().fillMaxHeight(0.68f)
-                                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                                    .background(PageBg)
+    AnimatedVisibility(
+        visible = page == "source_picker",
+        modifier = Modifier.fillMaxSize().zIndex(8f),
+        enter = slideInVertically(initialOffsetY = { -it }, animationSpec = tween(520)),
+        exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(520))
+    ) {
+        MediaSourcePickerPage(
+            onBack = { page = "list" },
+            onSelect = { resourceType ->
+                resetEditor(resourceType)
+                name = resourceType
+                editorFromPicker = true
+            }
+        )
+    }
+
+    val editorIsFullPage = mode == "rules"
+    AnimatedVisibility(
+        visible = page == "editor" && editorSheetVisible,
+        modifier = Modifier.fillMaxSize().zIndex(9f),
+        enter = if (editorIsFullPage) {
+            slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(440))
+        } else {
+            fadeIn(animationSpec = tween(520)) +
+                slideInVertically(initialOffsetY = { it }, animationSpec = tween(520))
+        },
+        exit = if (editorIsFullPage) {
+            slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(440))
+        } else {
+            fadeOut(animationSpec = tween(520)) +
+                slideOutVertically(targetOffsetY = { it }, animationSpec = tween(520))
+        }
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(
+                if (editorIsFullPage) PageBg else Color.Black.copy(alpha = 0.36f)
+            ),
+            contentAlignment = if (editorIsFullPage) Alignment.TopStart else Alignment.BottomCenter
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .then(
+                        if (editorIsFullPage) Modifier.fillMaxHeight().statusBarsPadding()
+                        else Modifier.fillMaxHeight(0.68f)
+                    )
+                    .clip(
+                        if (editorIsFullPage) RoundedCornerShape(0.dp)
+                        else RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+                    )
+                    .background(PageBg)
+            ) {
+                            ResourceSheetHeader(
+                                if (editorIsFullPage) {
+                                    if (editingId == null) "添加媒体源" else "编辑媒体源"
+                                } else {
+                                    if (editingId == null) "添加$type" else "编辑$type"
+                                }
                             ) {
-                            ResourceSheetHeader(if (editingId == null) "添加$type" else "编辑$type") {
                                 closeEditor()
                             }
                 val isSimpleSource = type == "直播源"
@@ -1993,11 +2028,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 "取消",
                                 color = Muted,
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                    .background(CardWhite).noRippleClickable {
-                                        page = if (editorFromPicker) "source_picker" else "list"
-                                        editorFromPicker = false
-                                        editingId = null
-                                    }
+                                    .background(CardWhite).noRippleClickable { closeEditor() }
                                     .padding(vertical = 13.dp),
                                 textAlign = TextAlign.Center,
                                 fontSize = 13.sp
@@ -2041,8 +2072,6 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         }
                     }
                 }
-            }
-            }
     if (showConfigDialog) {
         AlertDialog(
             onDismissRequest = { showConfigDialog = false },
@@ -2124,6 +2153,79 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     }
 }
 
+
+@Composable
+private fun MediaSourcePickerPage(
+    onBack: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val pickerGroups = listOf(
+        Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
+        Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
+        Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")),
+        Triple("影视采集", "添加影视资源采集站", listOf("影视资源采集站"))
+    )
+    Column(Modifier.fillMaxSize().background(PageBg).statusBarsPadding()) {
+        ResourceSheetHeader("添加媒体源", onBack)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 45.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            item {
+                Text(
+                    "选择平台，填写连接信息",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 1.dp)
+                )
+            }
+            items(pickerGroups) { group ->
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Text(group.first, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(group.second, color = Muted, fontSize = 11.sp)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        group.third.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEach { resourceType ->
+                                    Row(
+                                        Modifier.weight(1f).height(104.dp)
+                                            .clip(RoundedCornerShape(19.dp)).background(CardWhite)
+                                            .noRippleClickable { onSelect(resourceType) }
+                                            .padding(horizontal = 11.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        MediaSourceLogo(resourceType, 27.dp)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            Text(
+                                                when (resourceType) {
+                                                    "Emby" -> "Emby 服务器"
+                                                    "Jellyfin" -> "Jellyfin 服务器"
+                                                    "Alist" -> "Alist 挂载"
+                                                    else -> resourceType
+                                                },
+                                                color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                                maxLines = 2, overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text("添加连接", color = Muted, fontSize = 10.sp)
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun ResourceSheetHeader(title: String, onBack: () -> Unit) {
