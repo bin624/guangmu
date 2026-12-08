@@ -55,6 +55,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val prefs = getSharedPreferences("guangmu_appearance", MODE_PRIVATE)
+        val mode = prefs.getString("theme_mode", "system") ?: "system"
+        val systemNight = (newConfig.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        AppThemeDark.value = when (mode) {
+            "dark" -> true
+            "light" -> false
+            else -> systemNight
+        }
+        AppThemeProgress.value = if (AppThemeDark.value) 1f else 0f
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
