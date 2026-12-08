@@ -845,7 +845,7 @@ private fun MediaSourceLogo(type: String, logoSize: androidx.compose.ui.unit.Dp 
             SVG.getFromInputStream(input).renderToPicture(512, 512)
         }
     }
-    Canvas(Modifier.size(size).clip(RoundedCornerShape(14.dp))) {
+    Canvas(Modifier.size(logoSize).clip(RoundedCornerShape(14.dp))) {
         drawContext.canvas.nativeCanvas.drawPicture(picture, RectF(0f, 0f, this.size.width, this.size.height))
     }
 }
