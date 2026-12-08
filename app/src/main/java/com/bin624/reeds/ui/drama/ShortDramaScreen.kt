@@ -54,7 +54,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 private const val SHORT_DRAMA_LIST = "https://duanjubaike.cn/drama/list"
 private const val SHORT_DRAMA_PREFS = "guangmu_short_drama_cache"
-private const val SHORT_DRAMA_CACHE_TTL = 24L * 60L * 60L * 1000L
+private const val SHORT_DRAMA_CACHE_TTL = 7L * 24L * 60L * 60L * 1000L
 
 private data class ShortDramaItem(
     val id: String,
@@ -151,7 +151,7 @@ fun ShortDramaScreen(
         if (!isActive || !shouldFetch) return@LaunchedEffect
         loading = items.isEmpty()
         error = ""
-        delay(22000)
+        delay(45000)
         if (shouldFetch) {
             loading = false
             if (items.isEmpty()) error = "短剧列表加载超时，请点击重试"
@@ -235,7 +235,7 @@ fun ShortDramaScreen(
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
                         settings.loadsImagesAutomatically = false
                         settings.blockNetworkImage = true
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
