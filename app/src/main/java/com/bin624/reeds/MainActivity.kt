@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
         val splashStartedAt = android.os.SystemClock.elapsedRealtime()
         val splashScreen = installSplashScreen()
         splashScreen.setKeepOnScreenCondition {
-            android.os.SystemClock.elapsedRealtime() - splashStartedAt < 500L
+            android.os.SystemClock.elapsedRealtime() - splashStartedAt < 250L
         }
         super.onCreate(savedInstanceState)
 
@@ -30,10 +30,6 @@ class MainActivity : ComponentActivity() {
         AppThemeAccent.value = runCatching {
             androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor("#$accentHex"))
         }.getOrDefault(androidx.compose.ui.graphics.Color(0xFF347FD1))
-
-        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5102)
-        }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = AndroidColor.TRANSPARENT
@@ -53,6 +49,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             ReedsApp()
         }
+
+        // Wait until the first screen is visible before asking for notification access.
+        window.decorView.postDelayed({
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
+                android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 5102)
+            }
+        }, 1200L)
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
