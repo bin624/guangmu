@@ -1909,14 +1909,23 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     )
                     .background(PageBg)
             ) {
-                            ResourceSheetHeader(
-                                if (editorIsFullPage) {
-                                    if (editingId == null) "添加媒体源" else "编辑媒体源"
-                                } else {
-                                    if (editingId == null) "添加$type" else "编辑$type"
-                                }
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                closeEditor()
+                                androidx.compose.material.IconButton(onClick = { closeEditor() }) {
+                                    Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color(0xFF202124))
+                                }
+                                Text(
+                                    text = if (editorIsFullPage) {
+                                        if (editingId == null) "添加媒体源" else "编辑媒体源"
+                                    } else {
+                                        if (editingId == null) "添加$type" else "编辑$type"
+                                    },
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF202124)
+                                )
                             }
                 val isSimpleSource = type == "直播源"
                 val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")
