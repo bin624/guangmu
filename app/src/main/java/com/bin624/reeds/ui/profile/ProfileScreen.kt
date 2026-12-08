@@ -1673,7 +1673,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     }
                 } else {
                 val filteredResources = when (selectedTab) {
-                    "订阅" -> resources.filter { it.type == "影视资源采集站" }
+                    "订阅" -> resources.filter { it.type != "直播源" }
                     "直播" -> resources.filter { it.type == "直播源" }
                     else -> emptyList()
                 }
