@@ -1251,8 +1251,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 val pickerGroups = listOf(
                     Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
                     Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
-                    Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")),
-                    Triple("影视采集", "添加影视资源采集站", listOf("影视资源采集站"))
+                    Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"))
                 )
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -1865,6 +1864,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         exit = slideOutVertically(targetOffsetY = { -it }, animationSpec = tween(700))
     ) {
         MediaSourcePickerPage(
+            backdrop = backdrop,
             onBack = { page = "list" },
             onSelect = { resourceType ->
                 resetEditor(resourceType)
@@ -2159,89 +2159,142 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 
 @Composable
 private fun MediaSourcePickerPage(
+    backdrop: Backdrop?,
     onBack: () -> Unit,
     onSelect: (String) -> Unit
 ) {
     val pickerGroups = listOf(
         Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
         Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
-        Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")),
-        Triple("影视采集", "添加影视资源采集站", listOf("影视资源采集站"))
+        Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"))
     )
+    val configuration = LocalConfiguration.current
+    val scale = (configuration.screenWidthDp / 428f).coerceIn(0.82f, 1f)
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 12 }
+    }
+    val headerSurface = if (scrolled && backdrop != null) {
+        Modifier.drawBackdrop(
+            backdrop = backdrop,
+            shape = { androidx.compose.ui.graphics.RectangleShape },
+            effects = { vibrancy(); blur(26.dp.toPx()) },
+            highlight = { Highlight.Default.copy(alpha = 0.12f) },
+            shadow = { Shadow(alpha = 0.045f) },
+            onDrawSurface = { drawRect(PageBg.copy(alpha = 0.78f)) }
+        )
+    } else {
+        Modifier.background(if (scrolled) PageBg.copy(alpha = 0.94f) else PageBg)
+    }
+
     Column(Modifier.fillMaxSize().background(PageBg).statusBarsPadding()) {
-        ResourceSheetHeader("添加媒体源", onBack)
+        Box(
+            Modifier.fillMaxWidth().then(headerSurface)
+                .then(if (scrolled) Modifier.shadow(2.dp) else Modifier)
+                .padding(start = 19.dp * scale, end = 19.dp * scale, top = 9.dp * scale, bottom = 10.dp * scale)
+        ) {
+            Row(Modifier.fillMaxWidth().height(46.dp * scale), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(46.dp * scale)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = if (scrolled) 0.72f else 0.50f))
+                        .border(1.dp, Color.White.copy(alpha = 0.95f), CircleShape)
+                        .noRippleClickable(onBack),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(23.dp * scale))
+                }
+                Spacer(Modifier.width(10.dp * scale))
+                Text(
+                    "添加媒体源",
+                    color = Ink,
+                    fontSize = 23.sp * scale,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.3).sp
+                )
+            }
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 45.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            contentPadding = PaddingValues(
+                start = 19.dp * scale,
+                end = 19.dp * scale,
+                top = 3.dp * scale,
+                bottom = 42.dp * scale
+            ),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             item {
                 Text(
                     "选择平台，填写连接信息",
-                    color = Muted,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 1.dp)
+                    color = Ink.copy(alpha = 0.78f),
+                    fontSize = 13.5.sp * scale,
+                    letterSpacing = 0.3.sp,
+                    modifier = Modifier.padding(top = 2.dp * scale, bottom = 26.dp * scale)
                 )
             }
             items(pickerGroups) { group ->
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(bottom = 26.dp * scale)) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp * scale)
                     ) {
-                        Text(group.first, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(group.second, color = Muted, fontSize = 11.sp)
+                        Text(group.first, color = Ink, fontSize = 17.5.sp * scale, fontWeight = FontWeight.Bold)
+                        Text(group.second, color = Muted, fontSize = 13.5.sp * scale)
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        group.third.chunked(2).forEach { pair ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                pair.forEach { resourceType ->
-                                    Row(
-                                        Modifier.weight(1f).height(104.dp)
-                                            .clip(RoundedCornerShape(19.dp)).background(CardWhite)
-                                            .noRippleClickable { onSelect(resourceType) }
-                                            .padding(horizontal = 11.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                    Spacer(Modifier.height(21.dp * scale))
+                    group.third.chunked(2).forEach { pair ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 19.dp * scale),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp * scale)
+                        ) {
+                            pair.forEach { resourceType ->
+                                Row(
+                                    Modifier.weight(1f)
+                                        .height(108.dp * scale)
+                                        .clip(RoundedCornerShape(18.dp * scale))
+                                        .background(Color.White)
+                                        .noRippleClickable { onSelect(resourceType) }
+                                        .padding(horizontal = 15.dp * scale),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MediaSourceLogo(resourceType, 43.dp * scale)
+                                    Spacer(Modifier.width(15.dp * scale))
+                                    Column(
+                                        Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp * scale)
                                     ) {
-                                        MediaSourceLogo(resourceType, 27.dp)
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                            Text(
-                                                when (resourceType) {
-                                                    "Emby" -> "Emby 服务器"
-                                                    "Jellyfin" -> "Jellyfin 服务器"
-                                                    "Alist" -> "Alist 挂载"
-                                                    else -> resourceType
-                                                },
-                                                color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                                maxLines = 2, overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text("添加连接", color = Muted, fontSize = 10.sp)
-                                        }
+                                        Text(
+                                            when (resourceType) {
+                                                "Emby" -> "Emby 服务器"
+                                                "Jellyfin" -> "Jellyfin 服务器"
+                                                "Alist" -> "Alist 挂载"
+                                                else -> resourceType
+                                            },
+                                            color = Color(0xFF17191D),
+                                            fontSize = 16.2.sp * scale,
+                                            fontWeight = FontWeight.Normal,
+                                            lineHeight = 21.dp * scale,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            "添加连接",
+                                            color = Color(0xFF8A8F98),
+                                            fontSize = 12.5.sp * scale,
+                                            lineHeight = 15.dp * scale
+                                        )
                                     }
                                 }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ResourceSheetHeader(title: String, onBack: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier.size(38.dp).clip(CircleShape).background(CardWhite).noRippleClickable(onBack),
-            contentAlignment = Alignment.Center
-        ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(20.dp)) }
-        Spacer(Modifier.width(12.dp))
-        Text(title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
     }
 }
 
