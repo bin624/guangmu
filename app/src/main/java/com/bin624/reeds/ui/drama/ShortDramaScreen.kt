@@ -380,11 +380,9 @@ private fun ShortDramaFeaturedCard(item: ShortDramaItem, onClick: () -> Unit) {
                 )
             }
             Text(item.title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOf(item.rating.takeIf { it.isNotBlank() }?.let { "评分 $it" }, item.tags)
-                    .filterNotNull().filter { it.isNotBlank() }.joinToString(" · "),
-                color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+            if (item.tags.isNotBlank()) {
+                Text(item.tags, color = Color.White.copy(alpha = 0.82f), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -392,10 +390,9 @@ private fun ShortDramaFeaturedCard(item: ShortDramaItem, onClick: () -> Unit) {
 @Composable
 private fun ShortDramaGridCard(item: ShortDramaItem, onClick: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
-            .background(AppThemeCardSurface).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
-        ShortDramaPoster(item.poster, Modifier.fillMaxWidth().aspectRatio(0.73f))
+        ShortDramaPoster(item.poster, Modifier.fillMaxWidth().aspectRatio(0.73f).clip(RoundedCornerShape(10.dp)))
         Column(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 8.dp)) {
             Text(
                 item.title,
