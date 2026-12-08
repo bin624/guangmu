@@ -1379,6 +1379,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         )
                                         val existingIndex = resources.indexOfFirst { it.id == editingId }
                                         if (existingIndex >= 0) resources[existingIndex] = testItem else resources.add(testItem)
+                                        editingId = testItem.id
                                         persist()
                                         when (type) {
                                             "影视资源采集站" -> startResourceTest(testItem.id, "流浪地球")
@@ -1757,15 +1758,19 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         .padding(start = 10.dp, end = 13.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    androidx.compose.material.Checkbox(
-                                        checked = item.id in selectedResourceIds,
-                                        onCheckedChange = { checked ->
-                                            selectedResourceIds = if (checked) selectedResourceIds + item.id else selectedResourceIds - item.id
-                                        },
-                                        colors = androidx.compose.material.CheckboxDefaults.colors(
-                                            checkedColor = AppThemeAccent.value, uncheckedColor = Muted
+                                    if (mode == "rules") {
+                                        androidx.compose.material.Checkbox(
+                                            checked = item.id in selectedResourceIds,
+                                            onCheckedChange = { checked ->
+                                                selectedResourceIds = if (checked) selectedResourceIds + item.id else selectedResourceIds - item.id
+                                            },
+                                            colors = androidx.compose.material.CheckboxDefaults.colors(
+                                                checkedColor = AppThemeAccent.value, uncheckedColor = Muted
+                                            )
                                         )
-                                    )
+                                    } else {
+                                        Spacer(Modifier.width(4.dp))
+                                    }
                                     Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Text(item.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
