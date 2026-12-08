@@ -131,7 +131,7 @@ fun ProfileScreen(
     val appearancePrefs = remember(context) { context.getSharedPreferences("guangmu_appearance", android.content.Context.MODE_PRIVATE) }
     LaunchedEffect(context, systemConfiguration.uiMode) {
         val mode = appearancePrefs.getString("theme_mode", "system") ?: "system"
-        val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val night = (systemConfiguration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
         AppThemeDark.value = when (mode) { "dark" -> true; "light" -> false; else -> night }
         AppThemeProgress.value = if (AppThemeDark.value) 1f else 0f
         val hex = appearancePrefs.getString("theme_accent", "347FD1") ?: "347FD1"
@@ -603,8 +603,8 @@ private fun MediaLibraryCollection(
 
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(CardWhite)
-        .border(1.dp, AppOutline, RoundedCornerShape(19.dp)).padding(horizontal = 15.dp, vertical = 13.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardWhite)
+        .border(1.dp, AppOutline, RoundedCornerShape(16.dp)).padding(horizontal = 15.dp, vertical = 13.dp)) {
         Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(7.dp))
         content()
@@ -625,8 +625,8 @@ private fun SettingInfo(title: String, subtitle: String, onClick: () -> Unit) {
 
 @Composable
 private fun ProfileGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp)).background(CardWhite)
-        .border(1.dp, AppOutline, RoundedCornerShape(21.dp)).padding(horizontal = 15.dp, vertical = 11.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardWhite)
+        .border(1.dp, AppOutline, RoundedCornerShape(16.dp)).padding(horizontal = 15.dp, vertical = 11.dp)) {
         if (title.isNotBlank()) {
             Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
@@ -814,6 +814,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     ) else Modifier.background(CardWhite)
     val resources = remember { mutableStateListOf<ManagedResource>() }
     var page by rememberSaveable { mutableStateOf("list") }
+    var editorFromPicker by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable(mode) { mutableStateOf(if (mode == "poster") "海报" else "订阅") }
     var showConfigDialog by rememberSaveable { mutableStateOf(false) }
     var dialogName by rememberSaveable { mutableStateOf("") }
@@ -1042,6 +1043,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     }
 
     fun resetEditor(resourceType: String, existing: ManagedResource? = null) {
+        editorFromPicker = false
         type = resourceType
         editingId = existing?.id
         name = existing?.name.orEmpty()
@@ -1054,7 +1056,14 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 
     BackHandler(enabled = page != "list" || showConfigDialog) {
         if (showConfigDialog) showConfigDialog = false
-        else page = when (page) { "editor", "poster_editor" -> "list"; "node_config" -> "nodes"; "nodes" -> "list"; else -> "list" }
+        else page = when (page) {
+            "source_picker" -> "list"
+            "editor" -> if (editorFromPicker) "source_picker" else "list"
+            "poster_editor" -> "list"
+            "node_config" -> "nodes"
+            "nodes" -> "list"
+            else -> "list"
+        }
     }
 
     Column(Modifier.fillMaxSize().background(PageBg).statusBarsPadding()) {
@@ -1064,7 +1073,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable(onBack),
+                    Modifier.size(40.dp).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable(onBack),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(10.dp))
@@ -1080,9 +1089,16 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.FileDownload, contentDescription = "导出", tint = Ink, modifier = Modifier.size(21.dp)) }
                     Spacer(Modifier.width(6.dp))
                     Box(
-                        Modifier.size(40.dp).shadow(3.dp, CircleShape).then(topBarGlass).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable { openTabDialog(selectedTab) },
+                        Modifier.size(38.dp).then(topBarGlass).clip(CircleShape).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).noRippleClickable {
+                            if (mode == "rules" && selectedTab == "订阅") {
+                                editorFromPicker = false
+                                page = "source_picker"
+                            } else {
+                                openTabDialog(selectedTab)
+                            }
+                        },
                         contentAlignment = Alignment.Center
-                    ) { Icon(Icons.Outlined.Add, contentDescription = "添加", tint = Ink, modifier = Modifier.size(23.dp)) }
+                    ) { Icon(Icons.Outlined.Add, contentDescription = "添加", tint = Ink, modifier = Modifier.size(21.dp)) }
                 }
             }
             if (mode != "poster" && (resources.isNotEmpty() || mode == "all")) {
@@ -1103,7 +1119,14 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 Box(
                     Modifier.size(46.dp).shadow(6.dp, CircleShape).clip(CircleShape)
                         .background(CardWhite).noRippleClickable {
-                            page = when (page) { "editor", "poster_editor" -> "list"; "node_config" -> "nodes"; "nodes" -> "list"; else -> "list" }
+                            page = when (page) {
+                        "source_picker" -> "list"
+                        "editor" -> if (editorFromPicker) "source_picker" else "list"
+                        "poster_editor" -> "list"
+                        "node_config" -> "nodes"
+                        "nodes" -> "list"
+                        else -> "list"
+                    }
                         },
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(23.dp)) }
@@ -1111,6 +1134,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 Text(
                     when (page) {
                         "categories" -> "规则仓库"
+                        "source_picker" -> "影视资源采集站"
                         "editor" -> if (editingId == null) "添加$type" else "编辑$type"
                         "nodes" -> resources.firstOrNull { it.id == selectedDriveId }?.name?.plus(" · 节点列表") ?: "节点列表"
                         "node_config" -> selectedNode?.name?.plus(" · 节点配置") ?: "节点配置"
@@ -1125,6 +1149,64 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 
         when (page) {
             "categories" -> { page = "list" }
+
+            "source_picker" -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 45.dp),
+                    verticalArrangement = Arrangement.spacedBy(22.dp)
+                ) {
+                    item {
+                        Text(
+                            "选择平台，填写连接信息",
+                            color = Muted,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(start = 2.dp)
+                        )
+                    }
+                    item {
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("CMS 资源站", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(10.dp))
+                                Text("影视采集接口", color = Muted, fontSize = 12.sp)
+                            }
+                            Spacer(Modifier.height(15.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    Modifier.weight(1f).height(126.dp)
+                                        .clip(RoundedCornerShape(25.dp))
+                                        .background(CardWhite)
+                                        .border(1.dp, AppOutline, RoundedCornerShape(25.dp))
+                                        .noRippleClickable {
+                                            resetEditor("影视资源采集站")
+                                            name = "苹果CMS"
+                                            editorFromPicker = true
+                                            page = "editor"
+                                        }
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
+                                            .background(Color(0xFF397FCB)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("CMS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("苹果CMS", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                        Spacer(Modifier.height(5.dp))
+                                        Text("添加连接", color = Muted, fontSize = 11.sp)
+                                    }
+                                }
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
 
             "poster_editor" -> {
                 LazyColumn(
@@ -1249,7 +1331,11 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 "取消",
                                 color = Muted,
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                    .background(CardWhite).noRippleClickable { page = "list"; editingId = null }
+                                    .background(CardWhite).noRippleClickable {
+                                        page = if (editorFromPicker) "source_picker" else "list"
+                                        editorFromPicker = false
+                                        editingId = null
+                                    }
                                     .padding(vertical = 13.dp),
                                 textAlign = TextAlign.Center,
                                 fontSize = 13.sp
@@ -1280,6 +1366,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                             persist()
                                             selectedTab = if (type == "直播源") "直播" else "订阅"
                                             page = "list"
+                                            editorFromPicker = false
                                             when (type) {
                                                 "影视资源采集站" -> startResourceTest(item.id, "流浪地球")
                                                 "直播源" -> startLiveTest(item)
@@ -2011,54 +2098,82 @@ private fun PlayerParameterSettingsScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val prefs = remember(context) { context.getSharedPreferences("guangmu_appearance", android.content.Context.MODE_PRIVATE) }
     var theme by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
     var accent by remember { mutableStateOf(prefs.getString("theme_accent", "347FD1") ?: "347FD1") }
-    LaunchedEffect(Unit) {
-        val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        AppThemeDark.value = when (theme) { "dark" -> true; "light" -> false; else -> night }
-        AppThemeProgress.value = if (AppThemeDark.value) 1f else 0f
-        AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$accent")) }.getOrDefault(AppThemeAccent.value)
+    val systemNight = (configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
+
+    LaunchedEffect(context, configuration.uiMode) {
+        theme = prefs.getString("theme_mode", "system") ?: "system"
+        accent = prefs.getString("theme_accent", "347FD1") ?: "347FD1"
+        AppThemeAccent.value = runCatching {
+            Color(android.graphics.Color.parseColor("#$accent"))
+        }.getOrDefault(AppThemeAccent.value)
     }
+    LaunchedEffect(theme, systemNight) {
+        AppThemeDark.value = when (theme) {
+            "dark" -> true
+            "light" -> false
+            else -> systemNight
+        }
+    }
+
     val colors = listOf("347FD1" to "蓝色", "7956C8" to "紫色", "299B78" to "绿色", "E18A35" to "橙色", "D95765" to "红色", "269BA8" to "青色", "5B7CFA" to "靛蓝", "A66DD4" to "薰衣草", "8A9B42" to "橄榄", "D47745" to "陶土")
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardWhite).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardWhite).padding(16.dp)) {
                 Text("主题模式", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("light" to "浅色", "dark" to "深色", "system" to "跟随系统").forEach { (value, label) ->
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                            .background(if (theme == value) AccentContainer else FieldSurface)
-                             .noRippleClickable {
-                                theme = value
-                                prefs.edit().putString("theme_mode", value).apply()
-                                val night = (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-                                AppThemeDark.value = when (value) { "dark" -> true; "light" -> false; else -> night }
-                            }
-                            .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                            Text(label, color = if (theme == value) AppThemeAccent.value else Ink, fontSize = 12.sp,
-                                fontWeight = if (theme == value) FontWeight.SemiBold else FontWeight.Normal)
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                                .background(if (theme == value) AppThemeAccent.value.copy(alpha = 0.16f) else FieldSurface)
+                                .noRippleClickable {
+                                    theme = value
+                                    prefs.edit().putString("theme_mode", value).apply()
+                                    AppThemeDark.value = when (value) {
+                                        "dark" -> true
+                                        "light" -> false
+                                        else -> systemNight
+                                    }
+                                }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                color = if (theme == value) AppThemeAccent.value else Ink,
+                                fontSize = 12.sp,
+                                fontWeight = if (theme == value) FontWeight.SemiBold else FontWeight.Normal
+                            )
                         }
                     }
                 }
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CardWhite).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardWhite).padding(16.dp)) {
                 Text("主题色设置", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(13.dp))
                 colors.chunked(5).forEach { rowColors ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         rowColors.forEach { (hex, label) ->
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).noRippleClickable {
-                                accent = hex
-                                prefs.edit().putString("theme_accent", hex).apply()
-                                AppThemeAccent.value = Color(android.graphics.Color.parseColor("#$hex"))
-                            }) {
-                                Box(Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
-                                    .background(Color(android.graphics.Color.parseColor("#$hex")))
-                                    .border(if (accent == hex) 3.dp else 0.dp, if (accent == hex) Ink else Color.Transparent, RoundedCornerShape(11.dp)))
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.weight(1f).noRippleClickable {
+                                    accent = hex
+                                    prefs.edit().putString("theme_accent", hex).apply()
+                                    AppThemeAccent.value = Color(android.graphics.Color.parseColor("#$hex"))
+                                }
+                            ) {
+                                Box(
+                                    Modifier.size(38.dp).clip(RoundedCornerShape(11.dp))
+                                        .background(Color(android.graphics.Color.parseColor("#$hex")))
+                                        .border(if (accent == hex) 3.dp else 0.dp, if (accent == hex) Ink else Color.Transparent, RoundedCornerShape(11.dp))
+                                )
                                 Spacer(Modifier.height(5.dp))
                                 Text(label, color = Muted, fontSize = 9.sp, maxLines = 1)
                             }
@@ -2069,7 +2184,6 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
         }
     }
 }
-
 @Composable
 private fun WebsiteFavicon(domain: String) {
     val bitmap by produceState<android.graphics.Bitmap?>(null, domain) {

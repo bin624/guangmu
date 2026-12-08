@@ -189,7 +189,14 @@ fun ReedsApp() {
                                 },
                                 onSearch = { title -> searchInitialQuery = title; showSearch = true }
                             )
-                            1 -> ShortDramaScreen(modifier = Modifier.fillMaxSize(), isActive = pagerState.currentPage == 1)
+                            1 -> ShortDramaScreen(
+                                modifier = Modifier.fillMaxSize(),
+                                isActive = pagerState.currentPage == 1,
+                                onSearch = { title ->
+                                    searchInitialQuery = title
+                                    showSearch = true
+                                }
+                            )
                             2 -> LiveScreen(
                                 Modifier.fillMaxSize(),
                                 isActive = pagerState.currentPage == 2,
