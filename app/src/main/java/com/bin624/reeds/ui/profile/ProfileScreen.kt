@@ -1142,7 +1142,23 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         }
     }
 
-    Column(Modifier.fillMaxSize().background(PageBg).statusBarsPadding()) {
+    val pageSlideProgress = remember { Animatable(0f) }
+    var previousAnimatedPage by remember { mutableStateOf(page) }
+    LaunchedEffect(page) {
+        val enteringOrLeavingPicker = (previousAnimatedPage == "source_picker") != (page == "source_picker")
+        if (enteringOrLeavingPicker) {
+            pageSlideProgress.snapTo(if (page == "source_picker") -1f else 1f)
+            pageSlideProgress.animateTo(0f, animationSpec = tween(420))
+        }
+        previousAnimatedPage = page
+    }
+
+    Column(
+        Modifier.fillMaxSize()
+            .graphicsLayer { translationY = pageSlideProgress.value * size.height }
+            .background(PageBg)
+            .statusBarsPadding()
+    ) {
         if (page == "list" || page == "source_picker" || page == "editor") {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 0.dp),
