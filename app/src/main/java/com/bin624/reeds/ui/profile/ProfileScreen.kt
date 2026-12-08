@@ -139,8 +139,9 @@ fun ProfileScreen(
     LaunchedEffect(context, systemConfiguration.uiMode) {
         val mode = appearancePrefs.getString("theme_mode", "system") ?: "system"
         val night = (systemConfiguration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        AppThemeDark.value = when (mode) { "dark" -> true; "light" -> false; else -> night }
-        AppThemeProgress.value = if (AppThemeDark.value) 1f else 0f
+        val dark = when (mode) { "dark" -> true; "light" -> false; else -> night }
+        AppThemeDark.value = dark
+        AppThemeProgress.value = if (dark) 1f else 0f
         val hex = appearancePrefs.getString("theme_accent", "347FD1") ?: "347FD1"
         AppThemeAccent.value = runCatching { Color(android.graphics.Color.parseColor("#$hex")) }.getOrDefault(AppThemeAccent.value)
     }
@@ -1866,8 +1867,22 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         dialogAddress, { dialogAddress = it },
                         if (selectedTab == "直播") "填写 M3U / TXT 地址" else "填写资源站接口地址"
                     )
-                    if (selectedTab != "订阅") {
+                    if (selectedTab == "直播") {
                         Text("支持常见 M3U / TXT 直播列表地址。", color = Muted, fontSize = 10.sp)
+                        Text(
+                            "测试连接",
+                            Modifier.align(Alignment.End).clip(RoundedCornerShape(10.dp))
+                                .background(FieldSurface).noRippleClickable {
+                                    if (dialogName.isBlank() || dialogAddress.isBlank()) {
+                                        Toast.makeText(context, "请先填写名称和地址", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        startLiveTest(ManagedResource(
+                                            System.currentTimeMillis(), "直播源", dialogName.trim(), dialogAddress.trim(), ""
+                                        ))
+                                    }
+                                }.padding(horizontal = 13.dp, vertical = 8.dp),
+                            color = AppThemeAccent.value, fontSize = 12.sp, fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             },
@@ -1884,8 +1899,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         )
                         persist()
                         showConfigDialog = false
-                        if (resourceType == "影视资源采集站") startResourceTest(newResourceId, "流浪地球")
-                        else resources.lastOrNull()?.let(::startLiveTest)
+
                     }
                 }) { Text("保存", color = AppThemeAccent.value, fontSize = 13.sp) }
             },
@@ -2182,11 +2196,13 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
         }.getOrDefault(AppThemeAccent.value)
     }
     LaunchedEffect(theme, systemNight) {
-        AppThemeDark.value = when (theme) {
+        val dark = when (theme) {
             "dark" -> true
             "light" -> false
             else -> systemNight
         }
+        AppThemeDark.value = dark
+        AppThemeProgress.value = if (dark) 1f else 0f
     }
 
     val colors = listOf("347FD1" to "蓝色", "7956C8" to "紫色", "299B78" to "绿色", "E18A35" to "橙色", "D95765" to "红色", "269BA8" to "青色", "5B7CFA" to "靛蓝", "A66DD4" to "薰衣草", "8A9B42" to "橄榄", "D47745" to "陶土")
@@ -2203,11 +2219,13 @@ private fun AppearanceSettingsScreen(modifier: Modifier = Modifier) {
                                 .noRippleClickable {
                                     theme = value
                                     prefs.edit().putString("theme_mode", value).apply()
-                                    AppThemeDark.value = when (value) {
+                                    val dark = when (value) {
                                         "dark" -> true
                                         "light" -> false
                                         else -> systemNight
                                     }
+                                    AppThemeDark.value = dark
+                                    AppThemeProgress.value = if (dark) 1f else 0f
                                 }
                                 .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
