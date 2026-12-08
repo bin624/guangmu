@@ -875,6 +875,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     val resources = remember { mutableStateListOf<ManagedResource>() }
     var page by rememberSaveable { mutableStateOf("list") }
     var editorFromPicker by rememberSaveable { mutableStateOf(false) }
+    var editorSheetVisible by rememberSaveable { mutableStateOf(false) }
     var selectedTab by rememberSaveable(mode) { mutableStateOf(when (mode) { "poster" -> "海报"; "live" -> "直播"; else -> "订阅" }) }
     var mediaSourceQuery by rememberSaveable { mutableStateOf("") }
     var selectedResourceIds by remember { mutableStateOf(setOf<Long>()) }
@@ -1115,11 +1116,23 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         secret = existing?.secret.orEmpty()
         remark = existing?.remark.orEmpty()
         page = "editor"
+        editorSheetVisible = true
+    }
+
+    fun closeEditor(returnToPicker: Boolean = editorFromPicker) {
+        if (!editorSheetVisible) return
+        editorSheetVisible = false
+        val destination = if (returnToPicker) "source_picker" else "list"
+        scope.launch {
+            kotlinx.coroutines.delay(280)
+            page = destination
+            editorFromPicker = false
+        }
     }
 
     BackHandler(enabled = page != "list" || showConfigDialog) {
         if (showConfigDialog) showConfigDialog = false
-        else page = when (page) {
+        else if (page == "editor") closeEditor() else page = when (page) {
             "source_picker" -> "list"
             "editor" -> if (editorFromPicker) "source_picker" else "list"
             "poster_editor" -> "list"
@@ -1136,7 +1149,13 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    Modifier.size(40.dp).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable(onBack),
+                    Modifier.size(40.dp).then(topBarGlass).border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape).clip(CircleShape).noRippleClickable {
+                            when (page) {
+                                "source_picker" -> page = "list"
+                                "editor" -> closeEditor()
+                                else -> onBack()
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink, modifier = Modifier.size(21.dp)) }
                 Spacer(Modifier.width(10.dp))
@@ -1185,7 +1204,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 Box(
                     Modifier.size(46.dp).shadow(6.dp, CircleShape).clip(CircleShape)
                         .background(CardWhite).noRippleClickable {
-                            page = when (page) {
+                            if (page == "editor") closeEditor() else page = when (page) {
                         "source_picker" -> "list"
                         "editor" -> if (editorFromPicker) "source_picker" else "list"
                         "poster_editor" -> "list"
@@ -1201,7 +1220,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     when (page) {
                         "categories" -> "规则仓库"
                         "source_picker" -> "添加媒体源"
-                        "editor" -> if (editingId == null) "添加$type" else "编辑$type"
+                        "editor" -> if (editorFromPicker) "添加媒体源" else if (mode == "live") "直播仓库" else "规则仓库"
+                        "list" -> if (mode == "live") "直播仓库" else "规则仓库"
                         "nodes" -> resources.firstOrNull { it.id == selectedDriveId }?.name?.plus(" · 节点列表") ?: "节点列表"
                         "node_config" -> selectedNode?.name?.plus(" · 节点配置") ?: "节点配置"
                         "poster_editor" -> "编辑${posterEditingSource}设置"
@@ -1213,43 +1233,22 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             }
         }
 
-        when (page) {
+        when (if (page == "editor") if (editorFromPicker) "source_picker" else "list" else page) {
             "categories" -> { page = "list" }
 
             "source_picker" -> {
-                Dialog(
-                    onDismissRequest = { page = "list" },
-                    properties = DialogProperties(usePlatformDefaultWidth = false)
-                ) {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280))
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().fillMaxHeight(0.68f)
-                                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                                    .background(PageBg)
-                            ) {
-                            ResourceSheetHeader("添加媒体源") { page = "list" }
                 val pickerGroups = listOf(
                     Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
                     Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
-                    Triple("网盘", "添加账号，浏览云端文件", listOf(
-                        "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘",
-                        "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"
-                    )),
+                    Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")),
                     Triple("影视采集", "添加影视资源采集站", listOf("影视资源采集站"))
                 )
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 32.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 45.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    item {
-                        Text("选择平台，填写连接信息", color = Muted, fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 1.dp))
-                    }
+                    item { Text("选择平台，填写连接信息", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 1.dp)) }
                     items(pickerGroups) { group ->
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -1261,29 +1260,19 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         pair.forEach { resourceType ->
                                             Row(
-                                                Modifier.weight(1f).height(104.dp).clip(RoundedCornerShape(19.dp))
-                                                    .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
+                                                Modifier.weight(1f).height(104.dp).clip(RoundedCornerShape(19.dp)).background(CardWhite)
                                                     .noRippleClickable {
                                                         resetEditor(resourceType)
                                                         name = resourceType
                                                         editorFromPicker = true
-                                                        page = "editor"
                                                     }.padding(horizontal = 11.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 MediaSourceLogo(resourceType, 54.dp)
                                                 Spacer(Modifier.width(10.dp))
                                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                    Text(
-                                                        when (resourceType) {
-                                                            "Emby" -> "Emby 服务器"
-                                                            "Jellyfin" -> "Jellyfin 服务器"
-                                                            "Alist" -> "Alist 挂载"
-                                                            else -> resourceType
-                                                        },
-                                                        color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                                        maxLines = 2, overflow = TextOverflow.Ellipsis
-                                                    )
+                                                    Text(when (resourceType) { "Emby" -> "Emby 服务器"; "Jellyfin" -> "Jellyfin 服务器"; "Alist" -> "Alist 挂载"; else -> resourceType },
+                                                        color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                     Text("添加连接", color = Muted, fontSize = 10.sp)
                                                 }
                                             }
@@ -1294,11 +1283,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             }
                         }
                     }
-                            }
-                        }
-                    }
                 }
-            }
             }
 
             "poster_editor" -> {
@@ -1344,186 +1329,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 }
             }
 
-            "editor" -> {
-                Dialog(
-                    onDismissRequest = { page = if (editorFromPicker) "source_picker" else "list" },
-                    properties = DialogProperties(usePlatformDefaultWidth = false)
-                ) {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280))
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().fillMaxHeight(0.68f)
-                                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                                    .background(PageBg)
-                            ) {
-                            ResourceSheetHeader(if (editingId == null) "添加$type" else "编辑$type") {
-                                page = if (editorFromPicker) "source_picker" else "list"
-                            }
-                val isSimpleSource = type == "直播源"
-                val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")
-                val addressLabel = when (type) {
-                    "直播源" -> "直播源地址"
-                    "Emby", "Jellyfin" -> "服务器地址"
-                    "Alist", "WebDAV" -> "服务地址"
-                    "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘" -> "授权/连接地址"
-                    "影视资源采集站" -> "接口地址"
-                    else -> "连接地址"
-                }
-                val addressHint = when (type) {
-                    "直播源" -> "支持 M3U / TXT 直播列表地址"
-                    "Emby" -> "例如：https://emby.example.com"
-                    "飞牛影视" -> "填写飞牛影视服务地址"
-                    "Jellyfin" -> "例如：http://192.168.1.10:8096"
-                    else -> "填写资源站或采集接口地址"
-                }
-                val showRemark = !isSimpleSource && type != "Emby"
 
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 45.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                                .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
-                                .padding(15.dp)
-                        ) {
-                            Text("基本信息", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(12.dp))
-                            ConfigInput("名称", name, { name = it }, "填写便于识别的名称")
-                            Spacer(Modifier.height(10.dp))
-                            ConfigInput(addressLabel, address, { address = it }, addressHint, singleLine = false)
-                            if (hasCredentials) {
-                                Spacer(Modifier.height(10.dp))
-                                ConfigInput(
-                                    if (type == "影视资源采集站") "网站账号（选填）" else "登录用户名",
-                                    account, { account = it }, "填写账号"
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                ConfigInput(
-                                    if (type == "影视资源采集站") "网站密码（选填）" else "登录密码",
-                                    secret, { secret = it }, "填写密码",
-                                    password = true
-                                )
-                            }
-                            if (showRemark) {
-                                Spacer(Modifier.height(10.dp))
-                                ConfigInput("备注（选填）", remark, { remark = it }, "填写补充说明")
-                            }
-                        }
-                    }
-                    if (type == "影视资源采集站") {
-                        item {
-                            Text(
-                                "只需填写名称和站点链接。系统会自动识别 MacCMS 采集接口，并使用 JSON 搜索与播放数据。",
-                                color = Muted, fontSize = 11.sp, lineHeight = 17.sp,
-                                modifier = Modifier.padding(horizontal = 3.dp)
-                            )
-                        }
-                    }
-                    if (type == "直播源") {
-                        item {
-                            Text(
-                                "添加后直播页会读取频道列表。支持常见 M3U 与 TXT 格式；实际能否播放取决于源地址和频道流是否有效。",
-                                color = Muted, fontSize = 11.sp, lineHeight = 17.sp,
-                                modifier = Modifier.padding(horizontal = 3.dp)
-                            )
-                        }
-                    }
-                    item {
-                        Text(
-                            "测试连接",
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FieldSurface)
-                                .noRippleClickable {
-                                    if (name.isBlank() || address.isBlank()) {
-                                        Toast.makeText(context, "请先填写名称和连接地址", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        val testItem = ManagedResource(
-                                            editingId ?: System.currentTimeMillis(), type, name.trim(), address.trim(),
-                                            remark.trim(), account.trim(), secret.trim(),
-                                            resources.firstOrNull { it.id == editingId }?.format.orEmpty(),
-                                            resources.firstOrNull { it.id == editingId }?.driveProviders.orEmpty(),
-                                            resources.firstOrNull { it.id == editingId }?.driveStatuses.orEmpty(),
-                                            resources.firstOrNull { it.id == editingId }?.enabled ?: true
-                                        )
-                                        val existingIndex = resources.indexOfFirst { it.id == editingId }
-                                        if (existingIndex >= 0) resources[existingIndex] = testItem else resources.add(testItem)
-                                        editingId = testItem.id
-                                        persist()
-                                        when (type) {
-                                            "影视资源采集站" -> startResourceTest(testItem.id, "流浪地球")
-                                            "直播源" -> startLiveTest(testItem)
-                                            else -> Toast.makeText(context, "该平台暂未接入在线测试", Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                }.padding(vertical = 13.dp),
-                            color = AppThemeAccent.value, textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    item {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                "取消",
-                                color = Muted,
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                    .background(CardWhite).noRippleClickable {
-                                        page = if (editorFromPicker) "source_picker" else "list"
-                                        editorFromPicker = false
-                                        editingId = null
-                                    }
-                                    .padding(vertical = 13.dp),
-                                textAlign = TextAlign.Center,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                "保存配置",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                    .background(AppThemeAccent.value)
-                                    .noRippleClickable {
-                                        if (name.isNotBlank() && address.isNotBlank()) {
-                                            val item = ManagedResource(
-                                                editingId ?: System.currentTimeMillis(),
-                                                type,
-                                                name.trim(),
-                                                address.trim(),
-                                                remark.trim(),
-                                                account.trim(),
-                                                secret.trim(),
-                                                resources.firstOrNull { it.id == editingId }?.format.orEmpty(),
-                                                resources.firstOrNull { it.id == editingId }?.driveProviders.orEmpty(),
-                                                resources.firstOrNull { it.id == editingId }?.driveStatuses.orEmpty(),
-                                                resources.firstOrNull { it.id == editingId }?.enabled ?: true
-                                            )
-                                            val index = resources.indexOfFirst { it.id == editingId }
-                                            if (index >= 0) resources[index] = item else resources.add(item)
-                                            persist()
-                                            selectedTab = if (type == "直播源") "直播" else "订阅"
-                                            page = "list"
-                                            editorFromPicker = false
-                                            // Connection tests are run explicitly from the editor.
-                                        }
-                                    }
-                                    .padding(vertical = 13.dp),
-                                textAlign = TextAlign.Center,
-                                fontSize = 13.sp
-                            )
-                        }
-                    }
-                            }
-                        }
-                    }
-                }
-            }
-            }
 
             "nodes" -> {
                 val source = resources.firstOrNull { it.id == selectedDriveId }
@@ -2041,6 +1847,186 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             }
         }
     }
+    if (page == "editor") {
+                Dialog(
+                    onDismissRequest = { closeEditor() },
+                    properties = DialogProperties(usePlatformDefaultWidth = false)
+                ) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
+                        AnimatedVisibility(
+                            visible = editorSheetVisible,
+                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280)),
+                            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }, animationSpec = tween(260))
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().fillMaxHeight(0.68f)
+                                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                                    .background(PageBg)
+                            ) {
+                            ResourceSheetHeader(if (editingId == null) "添加$type" else "编辑$type") {
+                                closeEditor()
+                            }
+                val isSimpleSource = type == "直播源"
+                val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")
+                val addressLabel = when (type) {
+                    "直播源" -> "直播源地址"
+                    "Emby", "Jellyfin" -> "服务器地址"
+                    "Alist", "WebDAV" -> "服务地址"
+                    "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘" -> "授权/连接地址"
+                    "影视资源采集站" -> "接口地址"
+                    else -> "连接地址"
+                }
+                val addressHint = when (type) {
+                    "直播源" -> "支持 M3U / TXT 直播列表地址"
+                    "Emby" -> "例如：https://emby.example.com"
+                    "飞牛影视" -> "填写飞牛影视服务地址"
+                    "Jellyfin" -> "例如：http://192.168.1.10:8096"
+                    else -> "填写资源站或采集接口地址"
+                }
+                val showRemark = !isSimpleSource && type != "Emby"
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 45.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item {
+                        Column(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
+                                .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
+                                .padding(15.dp)
+                        ) {
+                            Text("基本信息", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(12.dp))
+                            ConfigInput("名称", name, { name = it }, "填写便于识别的名称")
+                            Spacer(Modifier.height(10.dp))
+                            ConfigInput(addressLabel, address, { address = it }, addressHint, singleLine = false)
+                            if (hasCredentials) {
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput(
+                                    if (type == "影视资源采集站") "网站账号（选填）" else "登录用户名",
+                                    account, { account = it }, "填写账号"
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput(
+                                    if (type == "影视资源采集站") "网站密码（选填）" else "登录密码",
+                                    secret, { secret = it }, "填写密码",
+                                    password = true
+                                )
+                            }
+                            if (showRemark) {
+                                Spacer(Modifier.height(10.dp))
+                                ConfigInput("备注（选填）", remark, { remark = it }, "填写补充说明")
+                            }
+                        }
+                    }
+                    if (type == "影视资源采集站") {
+                        item {
+                            Text(
+                                "只需填写名称和站点链接。系统会自动识别 MacCMS 采集接口，并使用 JSON 搜索与播放数据。",
+                                color = Muted, fontSize = 11.sp, lineHeight = 17.sp,
+                                modifier = Modifier.padding(horizontal = 3.dp)
+                            )
+                        }
+                    }
+                    if (type == "直播源") {
+                        item {
+                            Text(
+                                "添加后直播页会读取频道列表。支持常见 M3U 与 TXT 格式；实际能否播放取决于源地址和频道流是否有效。",
+                                color = Muted, fontSize = 11.sp, lineHeight = 17.sp,
+                                modifier = Modifier.padding(horizontal = 3.dp)
+                            )
+                        }
+                    }
+                    item {
+                        Text(
+                            "测试连接",
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FieldSurface)
+                                .noRippleClickable {
+                                    if (name.isBlank() || address.isBlank()) {
+                                        Toast.makeText(context, "请先填写名称和连接地址", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        val testItem = ManagedResource(
+                                            editingId ?: System.currentTimeMillis(), type, name.trim(), address.trim(),
+                                            remark.trim(), account.trim(), secret.trim(),
+                                            resources.firstOrNull { it.id == editingId }?.format.orEmpty(),
+                                            resources.firstOrNull { it.id == editingId }?.driveProviders.orEmpty(),
+                                            resources.firstOrNull { it.id == editingId }?.driveStatuses.orEmpty(),
+                                            resources.firstOrNull { it.id == editingId }?.enabled ?: true
+                                        )
+                                        val existingIndex = resources.indexOfFirst { it.id == editingId }
+                                        if (existingIndex >= 0) resources[existingIndex] = testItem else resources.add(testItem)
+                                        editingId = testItem.id
+                                        persist()
+                                        when (type) {
+                                            "影视资源采集站" -> startResourceTest(testItem.id, "流浪地球")
+                                            "直播源" -> startLiveTest(testItem)
+                                            else -> Toast.makeText(context, "该平台暂未接入在线测试", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }.padding(vertical = 13.dp),
+                            color = AppThemeAccent.value, textAlign = TextAlign.Center, fontSize = 13.sp, fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                "取消",
+                                color = Muted,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
+                                    .background(CardWhite).noRippleClickable {
+                                        page = if (editorFromPicker) "source_picker" else "list"
+                                        editorFromPicker = false
+                                        editingId = null
+                                    }
+                                    .padding(vertical = 13.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                "保存配置",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
+                                    .background(AppThemeAccent.value)
+                                    .noRippleClickable {
+                                        if (name.isNotBlank() && address.isNotBlank()) {
+                                            val item = ManagedResource(
+                                                editingId ?: System.currentTimeMillis(),
+                                                type,
+                                                name.trim(),
+                                                address.trim(),
+                                                remark.trim(),
+                                                account.trim(),
+                                                secret.trim(),
+                                                resources.firstOrNull { it.id == editingId }?.format.orEmpty(),
+                                                resources.firstOrNull { it.id == editingId }?.driveProviders.orEmpty(),
+                                                resources.firstOrNull { it.id == editingId }?.driveStatuses.orEmpty(),
+                                                resources.firstOrNull { it.id == editingId }?.enabled ?: true
+                                            )
+                                            val index = resources.indexOfFirst { it.id == editingId }
+                                            if (index >= 0) resources[index] = item else resources.add(item)
+                                            persist()
+                                            selectedTab = if (type == "直播源") "直播" else "订阅"
+                                            closeEditor(returnToPicker = false)
+                                            // Connection tests are run explicitly from the editor.
+                                        }
+                                    }
+                                    .padding(vertical = 13.dp),
+                                textAlign = TextAlign.Center,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                            }
+                        }
+                    }
+                }
+            }
+            }
     if (showConfigDialog) {
         AlertDialog(
             onDismissRequest = { showConfigDialog = false },

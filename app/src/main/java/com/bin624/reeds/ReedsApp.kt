@@ -178,7 +178,7 @@ fun ReedsApp() {
                         state = pagerState,
                         userScrollEnabled = false,
                         modifier = Modifier.fillMaxSize().clipToBounds(),
-                        beyondViewportPageCount = 2,
+                        beyondViewportPageCount = 0,
                         pageSpacing = 0.dp,
                         key = { page -> "main-page-$page" }
                     ) { page ->
@@ -270,7 +270,7 @@ fun ReedsApp() {
 
         AnimatedVisibility(
             visible = profileDestination.isNotEmpty() && !liveFullscreen,
-            modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds().background(PageBackground),
+            modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
             enter = slideInHorizontally(
                 initialOffsetX = { fullWidth -> fullWidth },
                 animationSpec = tween(260, easing = FastOutSlowInEasing)
@@ -284,7 +284,7 @@ fun ReedsApp() {
             ProfileDestinationScreen(
                 destination = destination,
                 onBack = { profileDestination = "" },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().background(PageBackground)
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
                 onOpenMedia = { target -> detailStack = detailStack + target },
                 backdrop = pageBackdrop
@@ -294,7 +294,7 @@ fun ReedsApp() {
 
         AnimatedVisibility(
             visible = showSearch && !liveFullscreen,
-            modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds().background(PageBackground),
+            modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
             enter = slideInHorizontally(
                 initialOffsetX = { fullWidth -> fullWidth },
                 animationSpec = tween(260, easing = FastOutSlowInEasing)
@@ -316,7 +316,7 @@ fun ReedsApp() {
                 initialQuery = searchInitialQuery,
                 isActive = detailStack.isEmpty(),
                 backdrop = pageBackdrop,
-                modifier = Modifier.fillMaxSize().clipToBounds()
+                modifier = Modifier.fillMaxSize().clipToBounds().background(PageBackground)
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
             )
         }

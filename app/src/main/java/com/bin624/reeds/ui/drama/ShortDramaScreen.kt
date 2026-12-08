@@ -150,7 +150,8 @@ fun ShortDramaScreen(
                 System.currentTimeMillis() - cache.second >= SHORT_DRAMA_CACHE_TTL
         )
     }
-    val featured = remember(items) { items.take(6) }
+    val visibleItems = remember(items) { items.take(15) }
+    val featured = remember(visibleItems) { visibleItems.take(6) }
     val pagerState = rememberPagerState(pageCount = { featured.size })
 
     LaunchedEffect(isActive, shouldFetch, reloadKey) {
@@ -224,7 +225,7 @@ fun ShortDramaScreen(
                         }
                     }
                 }
-                items(items, key = { it.id }) { item ->
+                items(visibleItems.drop(6), key = { it.id }) { item ->
                     ShortDramaGridCard(item) { onSearch(item.title) }
                 }
             }
