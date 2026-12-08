@@ -15,6 +15,21 @@ android {
         versionName = "0.4.5"
     }
 
+    // Use the repository's long-lived signing key when the CI workflow provides it.
+    // Local builds without the keystore continue to use Android's default debug key.
+    val stableKeystore = rootProject.file("app/guangmu-release.jks")
+    if (stableKeystore.exists()) {
+        signingConfigs.create("stable") {
+            storeFile = stableKeystore
+            storePassword = System.getenv("GM_SIGNING_STORE_PASSWORD")
+            keyAlias = System.getenv("GM_SIGNING_KEY_ALIAS")
+            keyPassword = System.getenv("GM_SIGNING_KEY_PASSWORD")
+        }
+        buildTypes.getByName("debug") {
+            signingConfig = signingConfigs.getByName("stable")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
