@@ -2154,6 +2154,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     }
 }
 
+}
+
 
 @Composable
 private fun MediaSourcePickerPage(
