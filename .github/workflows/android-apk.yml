@@ -61,8 +61,8 @@ jobs:
         run: |
           set -euo pipefail
           APK="$(ls app/build/outputs/apk/debug/*.apk | head -n 1)"
-          cp "$APK" "Reeds-debug-${GITHUB_SHA::7}.apk"
-          sha256sum "Reeds-debug-${GITHUB_SHA::7}.apk"
+          cp "$APK" "Reeds-debug-${GITHUB_SHA}.apk"
+          sha256sum "Reeds-debug-${GITHUB_SHA}.apk"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          APK="Reeds-debug-${GITHUB_SHA::7}.apk"
+          APK="Reeds-debug-${GITHUB_SHA}.apk"
           test -s "$APK"
           ls -lh "$APK"
           gh release delete apk-debug --yes --cleanup-tag || true
