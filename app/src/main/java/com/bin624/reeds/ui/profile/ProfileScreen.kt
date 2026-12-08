@@ -815,7 +815,7 @@ private val ResourceGroups = listOf(
 private val ResourceTypes = ResourceGroups.flatMap { it.second }.distinct()
 
 @Composable
-private fun MediaSourceLogo(type: String, size: androidx.compose.ui.unit.Dp = 58.dp) {
+private fun MediaSourceLogo(type: String, logoSize: androidx.compose.ui.unit.Dp = 58.dp) {
     val iconName = when (type) {
         "Emby" -> "emby"
         "Jellyfin" -> "jellyfin"
@@ -834,8 +834,8 @@ private fun MediaSourceLogo(type: String, size: androidx.compose.ui.unit.Dp = 58
         else -> null
     }
     if (iconName == null) {
-        Box(Modifier.size(size).clip(RoundedCornerShape(14.dp)).background(AccentContainer), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.Movie, contentDescription = type, tint = AppThemeAccent.value, modifier = Modifier.size(size * 0.52f))
+        Box(Modifier.size(logoSize).clip(RoundedCornerShape(14.dp)).background(AccentContainer), contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Movie, contentDescription = type, tint = AppThemeAccent.value, modifier = Modifier.size(logoSize * 0.52f))
         }
         return
     }
@@ -846,7 +846,7 @@ private fun MediaSourceLogo(type: String, size: androidx.compose.ui.unit.Dp = 58
         }
     }
     Canvas(Modifier.size(size).clip(RoundedCornerShape(14.dp))) {
-        drawContext.canvas.nativeCanvas.drawPicture(picture, RectF(0f, 0f, size.width, size.height))
+        drawContext.canvas.nativeCanvas.drawPicture(picture, RectF(0f, 0f, this.size.width, this.size.height))
     }
 }
 
