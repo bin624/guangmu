@@ -1221,7 +1221,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     onDismissRequest = { page = "list" },
                     properties = DialogProperties(usePlatformDefaultWidth = false)
                 ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
                         AnimatedVisibility(
                             visible = true,
                             enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280))
@@ -1349,7 +1349,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     onDismissRequest = { page = if (editorFromPicker) "source_picker" else "list" },
                     properties = DialogProperties(usePlatformDefaultWidth = false)
                 ) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Bottom) {
                         AnimatedVisibility(
                             visible = true,
                             enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280))
