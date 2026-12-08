@@ -792,11 +792,14 @@ private data class ManagedResource(
 private val DriveProviders = listOf("115 网盘", "百度网盘", "阿里云盘", "夸克网盘", "123 云盘", "移动云盘", "天翼云盘", "UC 网盘")
 
 private val ResourceGroups = listOf(
-    "CMS 资源站" to listOf("影视资源采集站"),
+    "媒体服务器" to listOf("Emby", "Jellyfin", "飞牛影视"),
+    "文件服务" to listOf("Alist", "WebDAV"),
+    "网盘" to listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘", "移动云盘"),
+    "影视采集" to listOf("影视资源采集站"),
     "电视直播" to listOf("直播源")
 )
 
-private val ResourceTypes = listOf("影视资源采集站", "直播源")
+private val ResourceTypes = ResourceGroups.flatMap { it.second }.distinct()
 
 @Composable
 private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all", backdrop: Backdrop? = null) {
@@ -1134,7 +1137,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 Text(
                     when (page) {
                         "categories" -> "规则仓库"
-                        "source_picker" -> "影视资源采集站"
+                        "source_picker" -> "添加媒体源"
                         "editor" -> if (editingId == null) "添加$type" else "编辑$type"
                         "nodes" -> resources.firstOrNull { it.id == selectedDriveId }?.name?.plus(" · 节点列表") ?: "节点列表"
                         "node_config" -> selectedNode?.name?.plus(" · 节点配置") ?: "节点配置"
@@ -1151,57 +1154,52 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             "categories" -> { page = "list" }
 
             "source_picker" -> {
+                val groups = listOf(
+                    "媒体服务器" to listOf("Emby", "Jellyfin", "飞牛影视"),
+                    "文件服务" to listOf("Alist", "WebDAV"),
+                    "网盘" to listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘", "移动云盘"),
+                    "影视采集" to listOf("影视资源采集站")
+                )
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 45.dp),
-                    verticalArrangement = Arrangement.spacedBy(22.dp)
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 45.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     item {
-                        Text(
-                            "选择平台，填写连接信息",
-                            color = Muted,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(start = 2.dp)
-                        )
+                        Text("选择媒体源类型，填写对应的连接信息", color = Muted, fontSize = 13.sp)
                     }
-                    item {
-                        Column(Modifier.fillMaxWidth()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("CMS 资源站", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(10.dp))
-                                Text("影视采集接口", color = Muted, fontSize = 12.sp)
-                            }
-                            Spacer(Modifier.height(15.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Row(
-                                    Modifier.weight(1f).height(126.dp)
-                                        .clip(RoundedCornerShape(25.dp))
-                                        .background(CardWhite)
-                                        .border(1.dp, AppOutline, RoundedCornerShape(25.dp))
-                                        .noRippleClickable {
-                                            resetEditor("影视资源采集站")
-                                            name = "苹果CMS"
-                                            editorFromPicker = true
-                                            page = "editor"
+                    groups.forEach { (groupTitle, types) ->
+                        item {
+                            Column(Modifier.fillMaxWidth()) {
+                                Text(groupTitle, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(10.dp))
+                                types.chunked(2).forEach { rowTypes ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        rowTypes.forEach { resourceType ->
+                                            Column(
+                                                Modifier.weight(1f).height(92.dp)
+                                                    .clip(RoundedCornerShape(18.dp))
+                                                    .background(CardWhite)
+                                                    .border(1.dp, AppOutline, RoundedCornerShape(18.dp))
+                                                    .noRippleClickable {
+                                                        resetEditor(resourceType)
+                                                        name = resourceType
+                                                        editorFromPicker = true
+                                                        page = "editor"
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(resourceType, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Spacer(Modifier.height(6.dp))
+                                                Text("添加连接", color = Muted, fontSize = 11.sp)
+                                            }
                                         }
-                                        .padding(horizontal = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        Modifier.size(54.dp).clip(RoundedCornerShape(16.dp))
-                                            .background(Color(0xFF397FCB)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("CMS", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                        if (rowTypes.size == 1) Spacer(Modifier.weight(1f))
                                     }
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text("苹果CMS", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                                        Spacer(Modifier.height(5.dp))
-                                        Text("添加连接", color = Muted, fontSize = 11.sp)
-                                    }
+                                    Spacer(Modifier.height(10.dp))
                                 }
-                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -1253,10 +1251,12 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 
             "editor" -> {
                 val isSimpleSource = type == "直播源"
-                val hasCredentials = type in listOf("Emby", "飞牛影视", "Jellyfin")
+                val hasCredentials = type in listOf("Emby", "飞牛影视", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘", "移动云盘")
                 val addressLabel = when (type) {
                     "直播源" -> "直播源地址"
                     "Emby", "飞牛影视", "Jellyfin" -> "服务器地址"
+                    "Alist", "WebDAV" -> "服务地址"
+                    "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘", "移动云盘" -> "授权/连接地址"
                     "影视资源采集站" -> "接口地址"
                     else -> "连接地址"
                 }
