@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -1220,11 +1222,15 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     properties = DialogProperties(usePlatformDefaultWidth = false)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                        Column(
-                            Modifier.fillMaxWidth().fillMaxHeight(0.68f)
-                                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                                .background(PageBg)
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280))
                         ) {
+                            Column(
+                                Modifier.fillMaxWidth().fillMaxHeight(0.68f)
+                                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                                    .background(PageBg)
+                            ) {
                             ResourceSheetHeader("添加媒体源") { page = "list" }
                 val pickerGroups = listOf(
                     Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
@@ -1288,6 +1294,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             }
                         }
                     }
+                            }
                         }
                     }
                 }
@@ -1342,11 +1349,15 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     properties = DialogProperties(usePlatformDefaultWidth = false)
                 ) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                        Column(
-                            Modifier.fillMaxWidth().fillMaxHeight(0.68f)
-                                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                                .background(PageBg)
+                        AnimatedVisibility(
+                            visible = true,
+                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(280))
                         ) {
+                            Column(
+                                Modifier.fillMaxWidth().fillMaxHeight(0.68f)
+                                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                                    .background(PageBg)
+                            ) {
                             ResourceSheetHeader(if (editingId == null) "添加$type" else "编辑$type") {
                                 page = if (editorFromPicker) "source_picker" else "list"
                             }
@@ -1506,6 +1517,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             )
                         }
                     }
+                            }
                         }
                     }
                 }
