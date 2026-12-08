@@ -1893,7 +1893,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     ) {
         Box(
             Modifier.fillMaxSize().background(
-                if (editorIsFullPage) PageBg else Color.Black.copy(alpha = 0.36f)
+                if (editorIsFullPage || mode == "live") PageBg else Color.Black.copy(alpha = 0.36f)
             ),
             contentAlignment = if (editorIsFullPage) Alignment.TopStart else Alignment.BottomCenter
         ) {
