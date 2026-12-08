@@ -403,11 +403,7 @@ private fun ShortDramaGridCard(item: ShortDramaItem, onClick: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (item.rating.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text("评分 \${item.rating}", color = AppThemeAccent.value, fontSize = 9.sp, maxLines = 1)
-            }
-        }
+}
     }
 }
 
