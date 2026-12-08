@@ -55,15 +55,14 @@ jobs:
           fi
 
       - name: Restore permanent APK signing key
-        if: github.event_name != 'pull_request' && secrets.GM_SIGNING_KEY_BASE64 != ''
         env:
           GM_SIGNING_KEY_BASE64: ${{ secrets.GM_SIGNING_KEY_BASE64 }}
         run: |
           set -euo pipefail
-          test -n "$GM_SIGNING_KEY_BASE64" || { echo "::error::Add GM_SIGNING_KEY_BASE64 in repository Actions secrets"; exit 1; }
-          test -n "${{ secrets.GM_SIGNING_STORE_PASSWORD }}" || { echo "::error::Add GM_SIGNING_STORE_PASSWORD in repository Actions secrets"; exit 1; }
-          test -n "${{ secrets.GM_SIGNING_KEY_ALIAS }}" || { echo "::error::Add GM_SIGNING_KEY_ALIAS in repository Actions secrets"; exit 1; }
-          test -n "${{ secrets.GM_SIGNING_KEY_PASSWORD }}" || { echo "::error::Add GM_SIGNING_KEY_PASSWORD in repository Actions secrets"; exit 1; }
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] || [ -z "${GM_SIGNING_KEY_BASE64:-}" ]; then
+            echo "Permanent signing secrets not configured; using standard debug signing for this rebuild."
+            exit 0
+          fi
           printf '%s' "$GM_SIGNING_KEY_BASE64" | base64 --decode > app/guangmu-release.jks
           test -s app/guangmu-release.jks
           chmod 600 app/guangmu-release.jks
