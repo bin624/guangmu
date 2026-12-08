@@ -1299,6 +1299,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     }
                 }
             }
+            }
 
             "poster_editor" -> {
                 LazyColumn(
@@ -1521,6 +1522,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         }
                     }
                 }
+            }
             }
 
             "nodes" -> {
