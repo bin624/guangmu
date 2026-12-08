@@ -2276,7 +2276,7 @@ private fun MediaSourcePickerPage(
                                             color = Color(0xFF17191D),
                                             fontSize = 16.2.sp * scale,
                                             fontWeight = FontWeight.Normal,
-                                            lineHeight = 21.dp * scale,
+                                            lineHeight = 21.sp * scale,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -2284,7 +2284,7 @@ private fun MediaSourcePickerPage(
                                             "添加连接",
                                             color = Color(0xFF8A8F98),
                                             fontSize = 12.5.sp * scale,
-                                            lineHeight = 15.dp * scale
+                                            lineHeight = 15.sp * scale
                                         )
                                     }
                                 }
