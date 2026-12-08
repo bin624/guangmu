@@ -38,6 +38,7 @@ dependencies {
 
     implementation(libs.backdrop)
     implementation(libs.haze)
+    implementation("com.caverock:androidsvg-aar:1.4")
     implementation(libs.kyant.shapes)
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
