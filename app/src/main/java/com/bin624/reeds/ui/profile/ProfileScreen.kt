@@ -16,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -883,6 +884,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var page by rememberSaveable { mutableStateOf("list") }
     var editorFromPicker by rememberSaveable { mutableStateOf(false) }
     var editorSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var pendingEditorDestination by rememberSaveable { mutableStateOf<String?>(null) }
+    val editorVisibilityState = remember { MutableTransitionState(false) }
     var selectedTab by rememberSaveable(mode) { mutableStateOf(when (mode) { "poster" -> "海报"; "live" -> "直播"; else -> "订阅" }) }
     var mediaSourceQuery by rememberSaveable { mutableStateOf("") }
     var selectedResourceIds by remember { mutableStateOf(setOf<Long>()) }
@@ -1113,7 +1116,31 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         showConfigDialog = true
     }
 
+    LaunchedEffect(editorSheetVisible) {
+        editorVisibilityState.targetState = editorSheetVisible
+    }
+
+    LaunchedEffect(
+        editorVisibilityState.currentState,
+        editorVisibilityState.targetState,
+        editorVisibilityState.isIdle,
+        pendingEditorDestination
+    ) {
+        if (editorVisibilityState.isIdle &&
+            !editorVisibilityState.currentState &&
+            !editorVisibilityState.targetState
+        ) {
+            val destination = pendingEditorDestination
+            if (destination != null) {
+                page = destination
+                editorFromPicker = false
+                pendingEditorDestination = null
+            }
+        }
+    }
+
     fun resetEditor(resourceType: String, existing: ManagedResource? = null, fromPicker: Boolean = false) {
+        pendingEditorDestination = null
         type = resourceType
         editingId = existing?.id
         name = existing?.name.orEmpty()
@@ -1127,33 +1154,27 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     }
 
     fun closeEditor(returnToPicker: Boolean = editorFromPicker) {
-        if (!editorSheetVisible) return
+        if (!editorSheetVisible || pendingEditorDestination != null) return
+        pendingEditorDestination = if (returnToPicker) "source_picker" else "list"
         editorSheetVisible = false
-        val isPickerSheet = mode == "rules" && returnToPicker && editorFromPicker
-        val isBottomSheet = mode == "live" || isPickerSheet
-        val destination = when {
-            isPickerSheet -> "source_picker"
-            returnToPicker -> "source_picker"
-            else -> "list"
-        }
-        scope.launch {
-            kotlinx.coroutines.delay(
-                if (isBottomSheet) 270L else if (mode == "rules") 460L else 540L
-            )
-            page = destination
-            editorFromPicker = false
-        }
     }
 
-    BackHandler(enabled = page != "list" || showConfigDialog) {
-        if (showConfigDialog) showConfigDialog = false
-        else if (page == "editor") closeEditor() else page = when (page) {
-            "source_picker" -> "list"
-            "editor" -> if (editorFromPicker) "source_picker" else "list"
-            "poster_editor" -> "list"
-            "node_config" -> "nodes"
-            "nodes" -> "list"
-            else -> "list"
+    BackHandler(
+        enabled = page != "list" || showConfigDialog ||
+            editorSheetVisible || editorVisibilityState.currentState || editorVisibilityState.targetState
+    ) {
+        when {
+            showConfigDialog -> showConfigDialog = false
+            editorSheetVisible -> closeEditor()
+            editorVisibilityState.currentState || editorVisibilityState.targetState -> Unit
+            else -> page = when (page) {
+                "source_picker" -> "list"
+                "editor" -> "list"
+                "poster_editor" -> "list"
+                "node_config" -> "nodes"
+                "nodes" -> "list"
+                else -> "list"
+            }
         }
     }
 
@@ -1873,14 +1894,17 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         }
         }
     AnimatedVisibility(
-        visible = page == "source_picker" || (page == "editor" && editorFromPicker),
+        visible = page == "source_picker",
         modifier = Modifier.fillMaxSize().zIndex(8f),
         enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing)),
         exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
     ) {
         MediaSourcePickerPage(
             backdrop = backdrop,
-            onBack = { page = "list" },
+            onBack = {
+                if (editorSheetVisible) closeEditor()
+                else if (!editorVisibilityState.currentState && !editorVisibilityState.targetState) page = "list"
+            },
             onSelect = { resourceType ->
                 // Initialize the form without ever switching through the full-page editor state.
                 resetEditor(resourceType, fromPicker = true)
@@ -1892,8 +1916,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     val editorIsFullPage = mode == "rules" && !editorFromPicker
     val editorIsBottomSheet = mode == "live" || (mode == "rules" && editorFromPicker)
     AnimatedVisibility(
-        visible = page == "editor" && editorSheetVisible ||
-            (mode == "rules" && page == "source_picker" && editorFromPicker && editorSheetVisible),
+        visibleState = editorVisibilityState,
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsBottomSheet) {
             slideInVertically(initialOffsetY = { it }, animationSpec = tween(270, easing = FastOutSlowInEasing))
