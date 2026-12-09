@@ -1113,8 +1113,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         showConfigDialog = true
     }
 
-    fun resetEditor(resourceType: String, existing: ManagedResource? = null) {
-        editorFromPicker = false
+    fun resetEditor(resourceType: String, existing: ManagedResource? = null, fromPicker: Boolean = false) {
         type = resourceType
         editingId = existing?.id
         name = existing?.name.orEmpty()
@@ -1122,7 +1121,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         account = existing?.account.orEmpty()
         secret = existing?.secret.orEmpty()
         remark = existing?.remark.orEmpty()
-        page = "editor"
+        editorFromPicker = fromPicker
+        page = if (fromPicker) "source_picker" else "editor"
         editorSheetVisible = true
     }
 
@@ -1130,19 +1130,16 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         if (!editorSheetVisible) return
         editorSheetVisible = false
         val isPickerSheet = mode == "rules" && returnToPicker && editorFromPicker
-        if (isPickerSheet) {
-            // Keep the picker mounted underneath; only dismiss the sheet.
-            scope.launch {
-                kotlinx.coroutines.delay(270L)
-                page = "source_picker"
-                editorFromPicker = false
-            }
-            return
+        val isBottomSheet = mode == "live" || isPickerSheet
+        val destination = when {
+            isPickerSheet -> "source_picker"
+            returnToPicker -> "source_picker"
+            else -> "list"
         }
-        val destination = if (returnToPicker) "source_picker" else "list"
         scope.launch {
-            val isBottomSheet = mode == "live"
-            kotlinx.coroutines.delay(if (isBottomSheet) 270L else if (mode == "rules") 460L else 540L)
+            kotlinx.coroutines.delay(
+                if (isBottomSheet) 270L else if (mode == "rules") 460L else 540L
+            )
             page = destination
             editorFromPicker = false
         }
@@ -1290,9 +1287,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                             Row(
                                                 Modifier.weight(1f).height(104.dp).clip(RoundedCornerShape(19.dp)).background(CardWhite)
                                                     .noRippleClickable {
-                                                        resetEditor(resourceType)
+                                                        resetEditor(resourceType, fromPicker = true)
                                                         name = resourceType
-                                                        editorFromPicker = true
                                                     }.padding(horizontal = 11.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
@@ -1886,37 +1882,26 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             backdrop = backdrop,
             onBack = { page = "list" },
             onSelect = { resourceType ->
-                resetEditor(resourceType)
+                // Initialize the form without ever switching through the full-page editor state.
+                resetEditor(resourceType, fromPicker = true)
                 name = resourceType
-                editorFromPicker = true
-                // The picker remains the active page; the editor is a sheet layered over it.
-                page = "source_picker"
-                editorSheetVisible = true
             }
         )
     }
 
     val editorIsFullPage = mode == "rules" && !editorFromPicker
     val editorIsBottomSheet = mode == "live" || (mode == "rules" && editorFromPicker)
-    val liveSheetProgress by animateFloatAsState(
-        targetValue = if (editorSheetVisible) 0f else 1f,
-        animationSpec = tween(
-            durationMillis = if (editorSheetVisible) 270 else 180,
-            easing = if (editorSheetVisible) FastOutSlowInEasing else FastOutLinearInEasing
-        ),
-        label = "live-source-sheet-position"
-    )
     AnimatedVisibility(
-        visible = (page == "editor" && (editorSheetVisible || mode == "live")) ||
-            (mode == "rules" && page == "source_picker" && editorFromPicker),
+        visible = page == "editor" && editorSheetVisible ||
+            (mode == "rules" && page == "source_picker" && editorFromPicker && editorSheetVisible),
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsBottomSheet) {
-            EnterTransition.None
+            slideInVertically(initialOffsetY = { it }, animationSpec = tween(270, easing = FastOutSlowInEasing))
         } else {
             slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
         },
         exit = if (editorIsBottomSheet) {
-            ExitTransition.None
+            slideOutVertically(targetOffsetY = { it }, animationSpec = tween(270, easing = FastOutSlowInEasing))
         } else {
             slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
         }
@@ -1929,10 +1914,6 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         ) {
             Column(
                 Modifier.fillMaxWidth()
-                    .then(
-                        if (editorIsBottomSheet) Modifier.offset(y = maxHeight * liveSheetProgress)
-                        else Modifier
-                    )
                     .then(
                         if (editorIsFullPage) Modifier.fillMaxHeight().statusBarsPadding()
                         else Modifier.fillMaxHeight(0.68f)
