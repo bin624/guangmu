@@ -7,12 +7,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateEnterExit
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -1860,8 +1864,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     AnimatedVisibility(
         visible = page == "source_picker",
         modifier = Modifier.fillMaxSize().zIndex(8f),
-        enter = slideInVertically(initialOffsetY = { -it }, animationSpec = tween(700)),
-        exit = slideOutVertically(targetOffsetY = { -it }, animationSpec = tween(700))
+        enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing)),
+        exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
     ) {
         MediaSourcePickerPage(
             backdrop = backdrop,
@@ -1879,26 +1883,35 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         visible = page == "editor" && editorSheetVisible,
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsFullPage) {
-            slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(440))
+            slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
         } else {
-            fadeIn(animationSpec = tween(520)) +
-                slideInVertically(initialOffsetY = { it }, animationSpec = tween(520))
+            fadeIn(animationSpec = tween(270, easing = FastOutSlowInEasing))
         },
         exit = if (editorIsFullPage) {
-            slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(440))
+            slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
         } else {
-            fadeOut(animationSpec = tween(520)) +
-                slideOutVertically(targetOffsetY = { it }, animationSpec = tween(520))
+            fadeOut(animationSpec = tween(180, easing = FastOutLinearInEasing))
         }
     ) {
         Box(
             Modifier.fillMaxSize().background(
-                if (editorIsFullPage || mode == "live") PageBg else Color.Black.copy(alpha = 0.36f)
+                if (editorIsFullPage) PageBg else Color.Black.copy(alpha = if (mode == "live") 0.40f else 0.36f)
             ),
             contentAlignment = if (editorIsFullPage) Alignment.TopStart else Alignment.BottomCenter
         ) {
             Column(
-                Modifier.fillMaxWidth()
+                Modifier.animateEnterExit(
+                    enter = if (editorIsFullPage) EnterTransition.None else
+                        slideInVertically(
+                            initialOffsetY = { it },
+                            animationSpec = tween(270, easing = FastOutSlowInEasing)
+                        ),
+                    exit = if (editorIsFullPage) EnterTransition.None else
+                        slideOutVertically(
+                            targetOffsetY = { it },
+                            animationSpec = tween(180, easing = FastOutLinearInEasing)
+                        )
+                ).fillMaxWidth()
                     .then(
                         if (editorIsFullPage) Modifier.fillMaxHeight().statusBarsPadding()
                         else Modifier.fillMaxHeight(0.68f)
