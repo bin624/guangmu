@@ -7,7 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateEnterExit
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,6 +15,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -1130,7 +1130,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         editorSheetVisible = false
         val destination = if (returnToPicker) "source_picker" else "list"
         scope.launch {
-            kotlinx.coroutines.delay(if (mode == "rules") 460L else 540L)
+            kotlinx.coroutines.delay(if (mode == "rules") 460L else if (mode == "live") 180L else 540L)
             page = destination
             editorFromPicker = false
         }
@@ -1879,39 +1879,56 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     }
 
     val editorIsFullPage = mode == "rules"
+    val liveSheetProgress by animateFloatAsState(
+        targetValue = if (editorSheetVisible) 0f else 1f,
+        animationSpec = tween(
+            durationMillis = if (editorSheetVisible) 270 else 180,
+            easing = if (editorSheetVisible) FastOutSlowInEasing else FastOutLinearInEasing
+        ),
+        label = "live-source-sheet-position"
+    )
+    val liveScrimAlpha by animateFloatAsState(
+        targetValue = if (editorSheetVisible) 0.40f else 0f,
+        animationSpec = tween(
+            durationMillis = if (editorSheetVisible) 270 else 180,
+            easing = if (editorSheetVisible) FastOutSlowInEasing else FastOutLinearInEasing
+        ),
+        label = "live-source-sheet-scrim"
+    )
     AnimatedVisibility(
-        visible = page == "editor" && editorSheetVisible,
+        visible = page == "editor" && (editorSheetVisible || mode == "live"),
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsFullPage) {
             slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
+        } else if (mode == "live") {
+            EnterTransition.None
         } else {
-            fadeIn(animationSpec = tween(270, easing = FastOutSlowInEasing))
+            fadeIn(animationSpec = tween(520)) +
+                slideInVertically(initialOffsetY = { it }, animationSpec = tween(520))
         },
         exit = if (editorIsFullPage) {
             slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
+        } else if (mode == "live") {
+            EnterTransition.None
         } else {
-            fadeOut(animationSpec = tween(180, easing = FastOutLinearInEasing))
+            fadeOut(animationSpec = tween(520)) +
+                slideOutVertically(targetOffsetY = { it }, animationSpec = tween(520))
         }
     ) {
-        Box(
+        BoxWithConstraints(
             Modifier.fillMaxSize().background(
-                if (editorIsFullPage) PageBg else Color.Black.copy(alpha = if (mode == "live") 0.40f else 0.36f)
+                if (editorIsFullPage) PageBg else Color.Black.copy(
+                    alpha = if (mode == "live") liveScrimAlpha else 0.36f
+                )
             ),
             contentAlignment = if (editorIsFullPage) Alignment.TopStart else Alignment.BottomCenter
         ) {
             Column(
-                Modifier.animateEnterExit(
-                    enter = if (editorIsFullPage) EnterTransition.None else
-                        slideInVertically(
-                            initialOffsetY = { it },
-                            animationSpec = tween(270, easing = FastOutSlowInEasing)
-                        ),
-                    exit = if (editorIsFullPage) EnterTransition.None else
-                        slideOutVertically(
-                            targetOffsetY = { it },
-                            animationSpec = tween(180, easing = FastOutLinearInEasing)
-                        )
-                ).fillMaxWidth()
+                Modifier.fillMaxWidth()
+                    .then(
+                        if (mode == "live") Modifier.offset(y = maxHeight * liveSheetProgress)
+                        else Modifier
+                    )
                     .then(
                         if (editorIsFullPage) Modifier.fillMaxHeight().statusBarsPadding()
                         else Modifier.fillMaxHeight(0.68f)
