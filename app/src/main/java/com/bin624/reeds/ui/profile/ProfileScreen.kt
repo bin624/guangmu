@@ -1131,7 +1131,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         editorSheetVisible = false
         val destination = if (returnToPicker) "source_picker" else "list"
         scope.launch {
-            kotlinx.coroutines.delay(if (mode == "rules") 460L else if (mode == "live") 180L else 540L)
+            val isBottomSheet = mode == "live" || (mode == "rules" && editorFromPicker)
+            kotlinx.coroutines.delay(if (isBottomSheet) 180L else if (mode == "rules") 460L else 540L)
             page = destination
             editorFromPicker = false
         }
@@ -1879,7 +1880,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         )
     }
 
-    val editorIsFullPage = mode == "rules"
+    val editorIsFullPage = mode == "rules" && !editorFromPicker
+    val editorIsBottomSheet = mode == "live" || (mode == "rules" && editorFromPicker)
     val liveSheetProgress by animateFloatAsState(
         targetValue = if (editorSheetVisible) 0f else 1f,
         animationSpec = tween(
@@ -1901,7 +1903,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsFullPage) {
             slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
-        } else if (mode == "live") {
+        } else if (editorIsBottomSheet) {
             EnterTransition.None
         } else {
             fadeIn(animationSpec = tween(520)) +
@@ -1909,7 +1911,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         },
         exit = if (editorIsFullPage) {
             slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
-        } else if (mode == "live") {
+        } else if (editorIsBottomSheet) {
             ExitTransition.None
         } else {
             fadeOut(animationSpec = tween(520)) +
@@ -1919,7 +1921,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         BoxWithConstraints(
             Modifier.fillMaxSize().background(
                 if (editorIsFullPage) PageBg else Color.Black.copy(
-                    alpha = if (mode == "live") liveScrimAlpha else 0.36f
+                    alpha = if (editorIsBottomSheet) liveScrimAlpha else 0.36f
                 )
             ),
             contentAlignment = if (editorIsFullPage) Alignment.TopStart else Alignment.BottomCenter
@@ -1927,7 +1929,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             Column(
                 Modifier.fillMaxWidth()
                     .then(
-                        if (mode == "live") Modifier.offset(y = maxHeight * liveSheetProgress)
+                        if (editorIsBottomSheet) Modifier.offset(y = maxHeight * liveSheetProgress)
                         else Modifier
                     )
                     .then(
@@ -2220,7 +2222,7 @@ private fun MediaSourcePickerPage(
             shape = { androidx.compose.ui.graphics.RectangleShape },
             effects = { vibrancy(); blur(26.dp.toPx()) },
             highlight = { Highlight.Default.copy(alpha = 0.12f) },
-            shadow = { Shadow(alpha = 0.045f) },
+            shadow = { Shadow(alpha = 0f) },
             onDrawSurface = { drawRect(PageBg.copy(alpha = 0.78f)) }
         )
     } else {
@@ -2230,7 +2232,6 @@ private fun MediaSourcePickerPage(
     Column(Modifier.fillMaxSize().background(PageBg).statusBarsPadding()) {
         Box(
             Modifier.fillMaxWidth().then(headerSurface)
-                .then(if (scrolled) Modifier.shadow(2.dp) else Modifier)
                 .padding(start = 19.dp * scale, end = 19.dp * scale, top = 9.dp * scale, bottom = 10.dp * scale)
         ) {
             Row(Modifier.fillMaxWidth().height(46.dp * scale), verticalAlignment = Alignment.CenterVertically) {
