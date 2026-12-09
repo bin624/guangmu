@@ -1864,7 +1864,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         }
         }
     AnimatedVisibility(
-        visible = page == "source_picker",
+        visible = page == "source_picker" || (page == "editor" && editorFromPicker),
         modifier = Modifier.fillMaxSize().zIndex(8f),
         enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing)),
         exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
@@ -1890,39 +1890,23 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         ),
         label = "live-source-sheet-position"
     )
-    val liveScrimAlpha by animateFloatAsState(
-        targetValue = if (editorSheetVisible) 0.40f else 0f,
-        animationSpec = tween(
-            durationMillis = if (editorSheetVisible) 270 else 180,
-            easing = if (editorSheetVisible) FastOutSlowInEasing else FastOutLinearInEasing
-        ),
-        label = "live-source-sheet-scrim"
-    )
     AnimatedVisibility(
         visible = page == "editor" && (editorSheetVisible || mode == "live" || (mode == "rules" && editorFromPicker)),
         modifier = Modifier.fillMaxSize().zIndex(9f),
-        enter = if (editorIsFullPage) {
-            slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
-        } else if (editorIsBottomSheet) {
+        enter = if (editorIsBottomSheet) {
             EnterTransition.None
         } else {
-            fadeIn(animationSpec = tween(520)) +
-                slideInVertically(initialOffsetY = { it }, animationSpec = tween(520))
+            slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
         },
-        exit = if (editorIsFullPage) {
-            slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
-        } else if (editorIsBottomSheet) {
+        exit = if (editorIsBottomSheet) {
             ExitTransition.None
         } else {
-            fadeOut(animationSpec = tween(520)) +
-                slideOutVertically(targetOffsetY = { it }, animationSpec = tween(520))
+            slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
         }
     ) {
         BoxWithConstraints(
             Modifier.fillMaxSize().background(
-                if (editorIsFullPage) PageBg else Color.Black.copy(
-                    alpha = if (editorIsBottomSheet) liveScrimAlpha else 0.36f
-                )
+                if (editorIsFullPage) PageBg else if (editorIsBottomSheet) Color.Transparent else Color.Black.copy(alpha = 0.36f)
             ),
             contentAlignment = if (editorIsFullPage) Alignment.TopStart else Alignment.BottomCenter
         ) {
@@ -2221,9 +2205,9 @@ private fun MediaSourcePickerPage(
             backdrop = backdrop,
             shape = { androidx.compose.ui.graphics.RectangleShape },
             effects = { vibrancy(); blur(26.dp.toPx()) },
-            highlight = { Highlight.Default.copy(alpha = 0.12f) },
+            highlight = { Highlight.Default.copy(alpha = 0f) },
             shadow = { Shadow(alpha = 0f) },
-            onDrawSurface = { drawRect(PageBg.copy(alpha = 0.78f)) }
+            onDrawSurface = { drawRect(PageBg) }
         )
     } else {
         Modifier.background(if (scrolled) PageBg.copy(alpha = 0.94f) else PageBg)
