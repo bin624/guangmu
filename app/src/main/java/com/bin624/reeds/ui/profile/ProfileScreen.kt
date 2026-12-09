@@ -1908,7 +1908,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     )
     AnimatedVisibility(
         visible = (page == "editor" && (editorSheetVisible || mode == "live")) ||
-            (mode == "rules" && page == "source_picker" && editorFromPicker && editorSheetVisible),
+            (mode == "rules" && page == "source_picker" && editorFromPicker),
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsBottomSheet) {
             EnterTransition.None
