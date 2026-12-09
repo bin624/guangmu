@@ -1246,9 +1246,10 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             }
         }
 
+        // The picker is rendered only by the animated overlay below.
+        // Keep the repository list as the single underlying page while the picker/editor is open.
         when (when (page) {
-            "source_picker" -> "list"
-            "editor" -> if (editorFromPicker) "source_picker" else "list"
+            "source_picker", "editor" -> "list"
             else -> page
         }) {
             "categories" -> { page = "list" }
@@ -1971,7 +1972,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     item {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                                .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
+                                .background(Color.White).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
                                 .padding(15.dp)
                         ) {
                             Text("基本信息", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -2055,7 +2056,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 "取消",
                                 color = Muted,
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                    .background(CardWhite).noRippleClickable { closeEditor() }
+                                    .background(Color.White).noRippleClickable { closeEditor() }
                                     .padding(vertical = 13.dp),
                                 textAlign = TextAlign.Center,
                                 fontSize = 13.sp
