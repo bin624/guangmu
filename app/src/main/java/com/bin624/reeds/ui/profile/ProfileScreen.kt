@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -1909,7 +1910,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         exit = if (editorIsFullPage) {
             slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
         } else if (mode == "live") {
-            EnterTransition.None
+            ExitTransition.None
         } else {
             fadeOut(animationSpec = tween(520)) +
                 slideOutVertically(targetOffsetY = { it }, animationSpec = tween(520))
