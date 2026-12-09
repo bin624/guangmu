@@ -1155,6 +1155,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             .background(PageBg)
             .statusBarsPadding()
     ) {
+        if (!(mode == "rules" && (page == "source_picker" || page == "editor"))) {
         Column(Modifier.fillMaxSize()) {
         if (page == "list" || page == "source_picker" || page == "editor") {
             Row(
@@ -1862,6 +1863,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 }
                 }
             }
+        }
         }
         }
     AnimatedVisibility(
