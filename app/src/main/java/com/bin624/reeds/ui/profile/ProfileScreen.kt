@@ -1129,10 +1129,20 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     fun closeEditor(returnToPicker: Boolean = editorFromPicker) {
         if (!editorSheetVisible) return
         editorSheetVisible = false
+        val isPickerSheet = mode == "rules" && returnToPicker && editorFromPicker
+        if (isPickerSheet) {
+            // Keep the picker mounted underneath; only dismiss the sheet.
+            scope.launch {
+                kotlinx.coroutines.delay(270L)
+                page = "source_picker"
+                editorFromPicker = false
+            }
+            return
+        }
         val destination = if (returnToPicker) "source_picker" else "list"
         scope.launch {
-            val isBottomSheet = mode == "live" || (mode == "rules" && editorFromPicker)
-            kotlinx.coroutines.delay(if (isBottomSheet) 180L else if (mode == "rules") 460L else 540L)
+            val isBottomSheet = mode == "live"
+            kotlinx.coroutines.delay(if (isBottomSheet) 270L else if (mode == "rules") 460L else 540L)
             page = destination
             editorFromPicker = false
         }
@@ -1879,6 +1889,9 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 resetEditor(resourceType)
                 name = resourceType
                 editorFromPicker = true
+                // The picker remains the active page; the editor is a sheet layered over it.
+                page = "source_picker"
+                editorSheetVisible = true
             }
         )
     }
@@ -1894,7 +1907,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         label = "live-source-sheet-position"
     )
     AnimatedVisibility(
-        visible = page == "editor" && (editorSheetVisible || mode == "live" || (mode == "rules" && editorFromPicker)),
+        visible = (page == "editor" && (editorSheetVisible || mode == "live")) ||
+            (mode == "rules" && page == "source_picker" && editorFromPicker && editorSheetVisible),
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsBottomSheet) {
             EnterTransition.None
@@ -2851,7 +2865,7 @@ private fun ConfigInput(
             placeholder = { Text(placeholder, color = Muted, fontSize = 11.sp) },
             visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             colors = androidx.compose.material.TextFieldDefaults.textFieldColors(
-                backgroundColor = FieldSurface,
+                backgroundColor = Color.White,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 cursorColor = AppThemeAccent.value
