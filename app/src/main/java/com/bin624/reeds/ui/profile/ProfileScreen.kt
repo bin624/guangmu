@@ -1283,54 +1283,6 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         }) {
             "categories" -> { page = "list" }
 
-            "source_picker" -> {
-                val pickerGroups = listOf(
-                    Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
-                    Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
-                    Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"))
-                )
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 45.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
-                ) {
-                    item { Text("选择平台，填写连接信息", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 1.dp)) }
-                    items(pickerGroups) { group ->
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Text(group.first, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                Text(group.second, color = Muted, fontSize = 11.sp)
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                group.third.chunked(2).forEach { pair ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        pair.forEach { resourceType ->
-                                            Row(
-                                                Modifier.weight(1f).height(104.dp).clip(RoundedCornerShape(19.dp)).background(CardWhite)
-                                                    .noRippleClickable {
-                                                        resetEditor(resourceType, fromPicker = true)
-                                                        name = resourceType
-                                                    }.padding(horizontal = 11.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                MediaSourceLogo(resourceType, 27.dp)
-                                                Spacer(Modifier.width(10.dp))
-                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                                    Text(when (resourceType) { "Emby" -> "Emby 服务器"; "Jellyfin" -> "Jellyfin 服务器"; "Alist" -> "Alist 挂载"; else -> resourceType },
-                                                        color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                                    Text("添加连接", color = Muted, fontSize = 10.sp)
-                                                }
-                                            }
-                                        }
-                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             "poster_editor" -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
