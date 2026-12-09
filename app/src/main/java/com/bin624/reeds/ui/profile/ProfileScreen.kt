@@ -1899,7 +1899,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         label = "live-source-sheet-scrim"
     )
     AnimatedVisibility(
-        visible = page == "editor" && (editorSheetVisible || mode == "live"),
+        visible = page == "editor" && (editorSheetVisible || mode == "live" || (mode == "rules" && editorFromPicker)),
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsFullPage) {
             slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(440, easing = FastOutSlowInEasing))
