@@ -11,8 +11,19 @@ android {
         applicationId = "com.ayou.gm"
         minSdk = 26
         targetSdk = 36
-        versionCode = 21
-        versionName = "0.4.7"
+        versionCode = 22
+        versionName = "0.4.8"
+    }
+
+    // The CI APK is a debug build: shrink it with R8 so its size stays close to a release build.
+    // Keep rules for reflective code live in app/proguard-rules.pro.
+    buildTypes.getByName("debug") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(
+            getDefaultProguardFile("proguard-android-optimize.txt"),
+            "proguard-rules.pro"
+        )
     }
 
     // Use the repository's long-lived signing key when the CI workflow provides it.
