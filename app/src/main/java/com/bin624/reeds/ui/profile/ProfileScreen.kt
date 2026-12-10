@@ -5,7 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.togetherWith
@@ -19,6 +21,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -98,6 +101,7 @@ import android.content.Intent
 import android.net.Uri
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.roundToInt
 import com.bin624.reeds.ui.detail.MediaDetailTarget
 import com.bin624.reeds.ui.detail.clearMediaDetailCaches
 import com.bin624.reeds.ui.detail.clearMediaDetailHttpCache
@@ -841,50 +845,72 @@ private fun SwipeRevealResourceCard(
     onDelete: () -> Unit
 ) {
     val shape = RoundedCornerShape(15.dp)
-    var deleteRevealed by remember(item.id) { mutableStateOf(false) }
-    val horizontalOffset by animateDpAsState(
-        targetValue = if (deleteRevealed) (-80).dp else 0.dp,
-        animationSpec = tween(180, easing = FastOutSlowInEasing),
-        label = "resourceSwipeOffset"
-    )
+    val deleteWidth = 72.dp
+    val deleteWidthPx = with(LocalDensity.current) { deleteWidth.toPx() }
+    var swipeOffsetPx by remember(item.id) { mutableFloatStateOf(0f) }
+    val swipeScope = rememberCoroutineScope()
+    var settleJob by remember(item.id) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val dragState = rememberDraggableState { delta ->
+        settleJob?.cancel()
+        swipeOffsetPx = (swipeOffsetPx + delta).coerceIn(-deleteWidthPx, 0f)
+    }
+
+    LaunchedEffect(selectionMode) {
+        if (selectionMode) {
+            settleJob?.cancel()
+            swipeOffsetPx = 0f
+        }
+    }
+
+    // One clipped card surface: the red delete action is inside the card bounds,
+    // while the white content follows the finger directly during a horizontal drag.
     Box(
-        Modifier.fillMaxWidth().heightIn(min = 76.dp),
-        contentAlignment = Alignment.CenterEnd
+        Modifier.fillMaxWidth()
+            .height(76.dp)
+            .clip(shape)
+            .background(Color(0xFFE53935))
+            .border(1.dp, AppOutline, shape)
     ) {
         Column(
-            Modifier.width(80.dp).heightIn(min = 76.dp)
-                .clip(shape).background(Color(0xFFFFE9EA))
+            Modifier.align(Alignment.CenterEnd)
+                .width(deleteWidth)
+                .fillMaxHeight()
                 .noRippleClickable(onDelete),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除媒体源",
-                tint = Color(0xFFD65360), modifier = Modifier.size(19.dp))
-            Text("删除", color = Color(0xFFD65360), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Icon(
+                Icons.Outlined.DeleteOutline,
+                contentDescription = "删除媒体源",
+                tint = Color.White,
+                modifier = Modifier.size(19.dp)
+            )
+            Text("删除", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
+
         Row(
-            Modifier.fillMaxWidth()
-                .offset(x = horizontalOffset)
-                .then(
-                    if (selectionMode) Modifier
-                    else Modifier.pointerInput(item.id, selectionMode) {
-                        var totalDrag = 0f
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                totalDrag += dragAmount
-                            },
-                            onDragEnd = {
-                                if (totalDrag < -36f) deleteRevealed = true
-                                else if (totalDrag > 36f) deleteRevealed = false
-                                totalDrag = 0f
-                            },
-                            onDragCancel = { totalDrag = 0f }
-                        )
+            Modifier.fillMaxSize()
+                .offset { IntOffset(swipeOffsetPx.roundToInt(), 0) }
+                .clip(shape)
+                .background(CardWhite)
+                .draggable(
+                    state = dragState,
+                    orientation = Orientation.Horizontal,
+                    enabled = !selectionMode,
+                    onDragStarted = { settleJob?.cancel() },
+                    onDragStopped = {
+                        val target = if (swipeOffsetPx <= -deleteWidthPx * 0.45f) -deleteWidthPx else 0f
+                        settleJob = swipeScope.launch {
+                            animate(
+                                initialValue = swipeOffsetPx,
+                                targetValue = target,
+                                animationSpec = tween(150, easing = FastOutSlowInEasing)
+                            ) { value, _ ->
+                                swipeOffsetPx = value
+                            }
+                        }
                     }
                 )
-                .clip(shape).background(CardWhite)
-                .border(1.dp, AppOutline, shape)
                 .padding(start = 10.dp, end = 13.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -917,7 +943,6 @@ private fun SwipeRevealResourceCard(
         }
     }
 }
-
 private val ResourceGroups = listOf(
     "媒体服务器" to listOf("Emby", "Jellyfin"),
     "文件服务" to listOf("Alist", "WebDAV"),
@@ -1308,6 +1333,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Box(
         Modifier.fillMaxSize()
             .background(PageBg)
@@ -2335,25 +2361,56 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         )
     }
     pendingDeleteResource?.let { resource ->
-        AlertDialog(
-            onDismissRequest = { pendingDeleteResource = null },
-            title = { Text("删除订阅资源", color = Ink) },
-            text = { Text("确定删除「${resource.name}」吗？删除后无法恢复。", color = Muted) },
-            confirmButton = {
-                TextButton(onClick = {
-                    resources.remove(resource)
-                    persist()
-                    pendingDeleteResource = null
-                    Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
-                }) { Text("确认删除", color = Color(0xFFB36E77)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteResource = null }) { Text("取消", color = Muted) }
-            },
-            backgroundColor = CardWhite
-        )
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { pendingDeleteResource = null }
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(CardWhite)
+                    .padding(horizontal = 20.dp, vertical = 20.dp)
+            ) {
+                Text(
+                    "确认删除媒体源「${resource.name}」吗？\n删除后无法恢复。",
+                    color = Ink,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        Modifier.weight(1f).height(43.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF0F1F3))
+                            .noRippleClickable { pendingDeleteResource = null },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("取消", color = Color(0xFF777B83), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Box(
+                        Modifier.weight(1f).height(43.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFE53935))
+                            .noRippleClickable {
+                                resources.remove(resource)
+                                persist()
+                                pendingDeleteResource = null
+                                Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("删除", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
     }
 }
+
+    }
 
 }
 
