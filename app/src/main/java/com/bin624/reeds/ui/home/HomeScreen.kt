@@ -697,17 +697,17 @@ private fun FeaturedCard(
     val posterBitmap = rememberPosterBitmap(item.cover, item.fallbackCover)
     val x by androidx.compose.animation.core.animateDpAsState(
         targetValue = targetX,
-        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        animationSpec = tween(300, easing = FastOutSlowInEasing),
         label = "carouselPosition"
     )
     val scale by androidx.compose.animation.core.animateFloatAsState(
         targetValue = targetScale,
-        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        animationSpec = tween(300, easing = FastOutSlowInEasing),
         label = "carouselScale"
     )
     val alpha by androidx.compose.animation.core.animateFloatAsState(
         targetValue = targetAlpha,
-        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        animationSpec = tween(280, easing = FastOutSlowInEasing),
         label = "carouselAlpha"
     )
     Box(

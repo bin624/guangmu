@@ -6,7 +6,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -1279,10 +1281,22 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 
         // The picker is rendered only by the animated overlay below.
         // Keep the repository list as the single underlying page while the picker/editor is open.
-        when (when (page) {
-            "source_picker", "editor" -> "list"
-            else -> page
-        }) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = when (page) {
+                "source_picker", "editor" -> "list"
+                else -> page
+            },
+            transitionSpec = {
+                (
+                    slideInHorizontally(
+                        initialOffsetX = { it / 6 },
+                        animationSpec = tween(240, easing = FastOutSlowInEasing)
+                    ) + fadeIn(animationSpec = tween(180))
+                ).togetherWith(fadeOut(animationSpec = tween(120)))
+            },
+            label = "configPage"
+        ) { animatedPage ->
+            when (animatedPage) {
             "categories" -> { page = "list" }
 
             "poster_editor" -> {
@@ -1846,6 +1860,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             }
         }
         }
+        }
     AnimatedVisibility(
         visible = page == "source_picker",
         modifier = Modifier.fillMaxSize().zIndex(8f),
@@ -1875,7 +1890,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     )
     if (editorIsBottomSheet && editorScrim > 0.01f) {
         Box(
-            Modifier.fillMaxSize().zIndex(8.5f)
+            Modifier.fillMaxSize().statusBarsPadding().zIndex(8.5f)
                 .background(Color.Black.copy(alpha = (if (AppThemeDark.value) 0.62f else 0.34f) * editorScrim))
                 .noRippleClickable { closeEditor() }
         )

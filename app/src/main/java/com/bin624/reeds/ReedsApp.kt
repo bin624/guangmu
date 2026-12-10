@@ -39,6 +39,8 @@ import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -81,6 +83,12 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 private val PageBackground: Color get() = if (AppThemeDark.value) Color(0xFF101216) else Color(0xFFF4F5F8)
+
+// One transition spec for every pushed sub-page so open/close feels identical everywhere.
+private val PageEnter: EnterTransition =
+    slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300, easing = FastOutSlowInEasing))
+private val PageExit: ExitTransition =
+    slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(260, easing = FastOutLinearInEasing))
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -271,14 +279,8 @@ fun ReedsApp() {
         AnimatedVisibility(
             visible = profileDestination.isNotEmpty() && !liveFullscreen,
             modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
-            enter = slideInHorizontally(
-                initialOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(420, easing = FastOutSlowInEasing)
-            ),
-            exit = slideOutHorizontally(
-                targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(420, easing = FastOutSlowInEasing)
-            )
+            enter = PageEnter,
+            exit = PageExit
         ) {
             val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
             ProfileDestinationScreen(
@@ -294,15 +296,9 @@ fun ReedsApp() {
 
         AnimatedVisibility(
             visible = showSearch && !liveFullscreen,
-            modifier = Modifier.fillMaxSize().zIndex(10f).clipToBounds(),
-            enter = slideInHorizontally(
-                initialOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(420, easing = FastOutSlowInEasing)
-            ),
-            exit = slideOutHorizontally(
-                targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(420, easing = FastOutSlowInEasing)
-            )
+            modifier = Modifier.fillMaxSize().zIndex(12f).clipToBounds(),
+            enter = PageEnter,
+            exit = PageExit
         ) {
             SearchScreen(
                 onBack = { showSearch = false },
@@ -324,14 +320,8 @@ fun ReedsApp() {
         AnimatedVisibility(
             visible = detailStack.isNotEmpty() && !liveFullscreen,
             modifier = Modifier.fillMaxSize().zIndex(20f).clipToBounds().background(PageBackground),
-            enter = slideInHorizontally(
-                initialOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(420, easing = FastOutSlowInEasing)
-            ),
-            exit = slideOutHorizontally(
-                targetOffsetX = { fullWidth -> fullWidth },
-                animationSpec = tween(420, easing = FastOutSlowInEasing)
-            )
+            enter = PageEnter,
+            exit = PageExit
         ) {
             val renderTarget = detailStack.lastOrNull() ?: lastDetailTarget
             if (renderTarget != null) {
