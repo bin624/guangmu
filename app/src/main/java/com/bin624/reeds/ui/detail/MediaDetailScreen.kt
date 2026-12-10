@@ -352,7 +352,7 @@ private fun parseShortDramaDetail(target: MediaDetailTarget, html: String): Medi
     fun meta(property: String): String {
         val tag = Regex("(?is)<meta[^>]+(?:property|name)=[\\\"']$property[\\\"'][^>]*>").find(html)?.value.orEmpty()
         return Regex("(?is)content=[\\\"'](.*?)[\\\"']").find(tag)?.groupValues?.getOrNull(1).orEmpty()
-            .replace("&amp;", "&").replace("&quot;", "\\"").replace("&#39;", "'")
+            .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
     }
     val title = meta("og:title").ifBlank {
         Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.getOrNull(1).orEmpty()
