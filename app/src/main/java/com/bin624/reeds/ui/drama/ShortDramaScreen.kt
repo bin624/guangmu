@@ -270,7 +270,7 @@ fun ShortDramaScreen(
         shouldFetch = false
     }
 
-    // Fetch the server-rendered Duanjubaike catalog directly; keep WebView only for custom sources.
+    // Parse the server-rendered Duanjubaike catalog directly; use WebView only for custom sources.
     LaunchedEffect(isActive, shouldFetch, reloadKey, nativeListSource) {
         if (!shouldFetch || nativeListSource) return@LaunchedEffect
         loading = items.isEmpty()
