@@ -952,3 +952,25 @@ object SubscriptionSourceRepository {
     private fun parseSiteHeaders(site: JSONObject): Map<String, String> {
         val result = linkedMapOf<String, String>()
         val header = site.optJSONObject("header")
+if (header != null) {
+            for (key in header.keys()) {
+                val value = header.optString(key)
+                if (key.isNotBlank() && value.isNotBlank()) result[key] = value
+            }
+        }
+        val ua = site.optString("ua").trim()
+        if (ua.isNotBlank() && result.keys.none { it.equals("User-Agent", true) }) {
+            result["User-Agent"] = ua
+        }
+        val referer = site.optString("referer").trim()
+        if (referer.isNotBlank() && result.keys.none { it.equals("Referer", true) }) {
+            result["Referer"] = referer
+        }
+        return result
+    }
+
+    private suspend fun getJson(url: String): JSONObject {
+        val body = getText(url, emptyMap()).trim().removePrefix("\uFEFF").trim()
+        return JSONObject(body)
+    }
+}
