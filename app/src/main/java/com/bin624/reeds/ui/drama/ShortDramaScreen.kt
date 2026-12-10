@@ -340,7 +340,9 @@ fun ShortDramaScreen(
                                 }
                             }
                         }
-                        loadUrl(SHORT_DRAMA_LIST)
+                        val configuredList = viewContext.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
+                            .getString("short_drama_base", SHORT_DRAMA_LIST).orEmpty().trim().ifBlank { SHORT_DRAMA_LIST }
+                        loadUrl(configuredList)
                     }
                 },
                 update = { view ->
