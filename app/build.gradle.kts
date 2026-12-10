@@ -11,8 +11,8 @@ android {
         applicationId = "com.ayou.gm"
         minSdk = 26
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.4.5"
+        versionCode = 20
+        versionName = "0.4.6"
     }
 
     // Use the repository's long-lived signing key when the CI workflow provides it.

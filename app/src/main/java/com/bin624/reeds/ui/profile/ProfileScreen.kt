@@ -885,6 +885,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var editorFromPicker by rememberSaveable { mutableStateOf(false) }
     var editorSheetVisible by rememberSaveable { mutableStateOf(false) }
     var pendingEditorDestination by rememberSaveable { mutableStateOf<String?>(null) }
+    // Locked when the editor opens so entry and exit always use the same transition.
+    var editorPresentation by rememberSaveable { mutableStateOf("page") }
     val editorVisibilityState = remember { MutableTransitionState(false) }
     var selectedTab by rememberSaveable(mode) { mutableStateOf(when (mode) { "poster" -> "海报"; "live" -> "直播"; else -> "订阅" }) }
     var mediaSourceQuery by rememberSaveable { mutableStateOf("") }
@@ -1149,6 +1151,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         secret = existing?.secret.orEmpty()
         remark = existing?.remark.orEmpty()
         editorFromPicker = fromPicker
+        editorPresentation = if (fromPicker || mode == "live") "sheet" else "page"
         page = if (fromPicker) "source_picker" else "editor"
         editorSheetVisible = true
     }
@@ -1183,7 +1186,6 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             .background(PageBg)
             .statusBarsPadding()
     ) {
-        if (!(mode == "rules" && (page == "source_picker" || page == "editor"))) {
         Column(Modifier.fillMaxSize()) {
         if (page == "list" || page == "source_picker" || page == "editor") {
             Row(
@@ -1844,12 +1846,11 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             }
         }
         }
-        }
     AnimatedVisibility(
         visible = page == "source_picker",
         modifier = Modifier.fillMaxSize().zIndex(8f),
-        enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing)),
-        exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
+        enter = slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300, easing = FastOutSlowInEasing)),
+        exit = slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300, easing = FastOutLinearInEasing))
     ) {
         MediaSourcePickerPage(
             backdrop = backdrop,
@@ -1865,26 +1866,36 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         )
     }
 
-    val editorIsFullPage = mode == "rules" && !editorFromPicker
-    val editorIsBottomSheet = mode == "live" || (mode == "rules" && editorFromPicker)
+    val editorIsBottomSheet = editorPresentation == "sheet"
+    val editorIsFullPage = !editorIsBottomSheet
+    val editorScrim by animateFloatAsState(
+        targetValue = if (editorSheetVisible) 1f else 0f,
+        animationSpec = tween(if (editorSheetVisible) 210 else 180, easing = FastOutLinearInEasing),
+        label = "editorScrim"
+    )
+    if (editorIsBottomSheet && editorScrim > 0.01f) {
+        Box(
+            Modifier.fillMaxSize().zIndex(8.5f)
+                .background(Color.Black.copy(alpha = (if (AppThemeDark.value) 0.62f else 0.34f) * editorScrim))
+                .noRippleClickable { closeEditor() }
+        )
+    }
     AnimatedVisibility(
-        visibleState = editorVisibilityState,
+        visible = editorSheetVisible,
         modifier = Modifier.fillMaxSize().zIndex(9f),
         enter = if (editorIsBottomSheet) {
-            slideInVertically(initialOffsetY = { it }, animationSpec = tween(270, easing = FastOutSlowInEasing))
+            slideInVertically(initialOffsetY = { it }, animationSpec = tween(300, easing = FastOutSlowInEasing))
         } else {
-            slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
+            slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300, easing = FastOutSlowInEasing))
         },
         exit = if (editorIsBottomSheet) {
-            slideOutVertically(targetOffsetY = { it }, animationSpec = tween(270, easing = FastOutSlowInEasing))
+            slideOutVertically(targetOffsetY = { it }, animationSpec = tween(260, easing = FastOutLinearInEasing))
         } else {
-            slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(420, easing = FastOutSlowInEasing))
+            slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(260, easing = FastOutLinearInEasing))
         }
     ) {
         BoxWithConstraints(
-            Modifier.fillMaxSize().background(
-                if (editorIsFullPage) PageBg else if (editorIsBottomSheet) Color.Transparent else Color.Black.copy(alpha = 0.36f)
-            ),
+            Modifier.fillMaxSize().background(if (editorIsFullPage) PageBg else Color.Transparent),
             contentAlignment = if (editorIsFullPage) Alignment.TopStart else Alignment.BottomCenter
         ) {
             Column(
@@ -1904,7 +1915,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 androidx.compose.material.IconButton(onClick = { closeEditor() }) {
-                                    Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Color(0xFF202124))
+                                    Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = Ink)
                                 }
                                 Text(
                                     text = if (editorIsFullPage) {
@@ -1914,7 +1925,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                     },
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF202124)
+                                    color = Ink
                                 )
                             }
                 val isSimpleSource = type == "直播源"
@@ -1944,7 +1955,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     item {
                         Column(
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-                                .background(Color.White).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
+                                .background(CardWhite).border(1.dp, AppOutline, RoundedCornerShape(19.dp))
                                 .padding(15.dp)
                         ) {
                             Text("基本信息", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -2028,7 +2039,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 "取消",
                                 color = Muted,
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
-                                    .background(Color.White).noRippleClickable { closeEditor() }
+                                    .background(CardWhite).noRippleClickable { closeEditor() }
                                     .padding(vertical = 13.dp),
                                 textAlign = TextAlign.Center,
                                 fontSize = 13.sp
@@ -2253,7 +2264,7 @@ private fun MediaSourcePickerPage(
                                     Modifier.weight(1f)
                                         .height(108.dp * scale)
                                         .clip(RoundedCornerShape(18.dp * scale))
-                                        .background(Color.White)
+                                        .background(CardWhite)
                                         .noRippleClickable { onSelect(resourceType) }
                                         .padding(horizontal = 15.dp * scale),
                                     verticalAlignment = Alignment.CenterVertically
