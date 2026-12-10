@@ -5,6 +5,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -463,21 +465,43 @@ internal fun MediaPlayerSurface(
             ) {
                 AnimatedVisibility(
                     visible = showEpisodes,
-                    enter = slideInHorizontally(
-                        initialOffsetX = { it },
-                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 280)
-                    ) + fadeIn(animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)),
-                    exit = slideOutHorizontally(
-                        targetOffsetX = { it },
-                        animationSpec = androidx.compose.animation.core.tween(durationMillis = 280)
-                    ) + fadeOut(animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)),
-                    modifier = Modifier.align(Alignment.CenterEnd)
+                    enter = (if (portraitFullscreen) {
+                        slideInVertically(
+                            initialOffsetY = { it },
+                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 280)
+                        )
+                    } else {
+                        slideInHorizontally(
+                            initialOffsetX = { it },
+                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 280)
+                        )
+                    }) + fadeIn(animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)),
+                    exit = (if (portraitFullscreen) {
+                        slideOutVertically(
+                            targetOffsetY = { it },
+                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 280)
+                        )
+                    } else {
+                        slideOutHorizontally(
+                            targetOffsetX = { it },
+                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 280)
+                        )
+                    }) + fadeOut(animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)),
+                    modifier = Modifier.align(if (portraitFullscreen) Alignment.BottomCenter else Alignment.CenterEnd)
                 ) {
                     Column(
-                        Modifier.fillMaxHeight()
-                            .fillMaxWidth(0.42f)
-                            .widthIn(min = 300.dp, max = 420.dp)
-                            .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                        Modifier.then(
+                            if (portraitFullscreen) {
+                                Modifier.fillMaxWidth()
+                                    .fillMaxHeight(0.62f)
+                                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                            } else {
+                                Modifier.fillMaxHeight()
+                                    .fillMaxWidth(0.42f)
+                                    .widthIn(min = 300.dp, max = 420.dp)
+                                    .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                            }
+                        )
                             .background(Color(0xFF17191F))
                             .clickable { }
                             .padding(horizontal = 14.dp, vertical = 12.dp),

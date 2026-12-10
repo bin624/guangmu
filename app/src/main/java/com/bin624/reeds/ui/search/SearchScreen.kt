@@ -200,8 +200,11 @@ fun SearchScreen(
         val keyword = pendingSearch?.trim().orEmpty()
         if (keyword.isBlank() || !sourcesLoaded) return@LaunchedEffect
 
+        val requestVersion = searchVersion
+        searchHistory = (listOf(keyword) + searchHistory.filterNot { it.equals(keyword, true) }).take(20)
+        historyPrefs.edit().putString("items", JSONArray(searchHistory).toString()).apply()
+
         if (shortDramaMode) {
-            val requestVersion = searchVersion
             searchRequested = true
             loading = true
             searched = false
@@ -235,9 +238,6 @@ fun SearchScreen(
             return@LaunchedEffect
         }
 
-        val requestVersion = searchVersion
-        searchHistory = (listOf(keyword) + searchHistory.filterNot { it.equals(keyword, true) }).take(20)
-        historyPrefs.edit().putString("items", JSONArray(searchHistory).toString()).apply()
         searchRequested = true
         loading = true
         searched = false

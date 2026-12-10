@@ -108,6 +108,87 @@ internal fun readShortDramaCache(context: android.content.Context): Pair<List<Sh
     return (parsed to updatedAt).also { ShortDramaCatalogMemory.snapshot = it }
 }
 
+
+private fun stripShortDramaMarkup(value: String): String {
+    val withoutScripts = value.replace(Regex("(?is)<script\\b.*?</script>|<style\\b.*?</style>"), "")
+    return android.text.Html.fromHtml(withoutScripts, android.text.Html.FROM_HTML_MODE_LEGACY)
+        .toString().replace(Regex("\\s+"), " ").trim()
+}
+
+private fun parseShortDramaCatalog(html: String): List<ShortDramaItem> {
+    val flags = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    val cardPattern = Regex(
+        """<a\\b[^>]*href\\s*=\\s*["'](?:https?://(?:www\\.)?duanjubaike\\.cn)?/drama/(\\d+)(?:[?#][^"']*)?["'][^>]*>(.*?)</a>""",
+        flags
+    )
+    val titlePattern = Regex("""<h3\\b[^>]*>(.*?)</h3>""", flags)
+    val imagePattern = Regex("""<img\\b[^>]*?\\bsrc\\s*=\\s*["']([^"']+)["']""", flags)
+    val tagContainerPattern = Regex(
+        """<div\\b[^>]*class\\s*=\\s*["'][^"']*mt-2[^"']*flex-wrap[^"']*["'][^>]*>(.*?)</div>""",
+        flags
+    )
+    val spanPattern = Regex("""<span\\b[^>]*>(.*?)</span>""", flags)
+    val ratingPattern = Regex("""(?<!\\d)([0-9]\\.[0-9])(?!\\d)""")
+    val seen = HashSet<String>()
+    return buildList {
+        cardPattern.findAll(html).forEach { match ->
+            val id = match.groupValues[1]
+            if (!seen.add(id)) return@forEach
+            val card = match.groupValues[2]
+            val titleMarkup = titlePattern.find(card)?.groupValues?.get(1) ?: return@forEach
+            val title = stripShortDramaMarkup(titleMarkup)
+            if (title.isBlank()) return@forEach
+            val poster = imagePattern.find(card)?.groupValues?.get(1).orEmpty()
+                .replace("&amp;", "&")
+            val text = stripShortDramaMarkup(card)
+            val rating = ratingPattern.find(text)?.groupValues?.get(1).orEmpty()
+            val tagMarkup = tagContainerPattern.find(card)?.groupValues?.get(1).orEmpty()
+            val tags = spanPattern.findAll(tagMarkup)
+                .map { stripShortDramaMarkup(it.groupValues[1]) }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString(" · ")
+                .take(48)
+            add(
+                ShortDramaItem(
+                    id = id,
+                    title = title,
+                    poster = poster,
+                    rating = rating,
+                    tags = tags,
+                    badge = if (text.contains("爆火")) "爆火" else "",
+                    url = "https://duanjubaike.cn/drama/$id"
+                )
+            )
+        }
+    }.take(80)
+}
+
+private fun fetchShortDramaCatalog(url: String): List<ShortDramaItem> {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    connection.instanceFollowRedirects = true
+    connection.connectTimeout = 4_000
+    connection.readTimeout = 8_000
+    connection.requestMethod = "GET"
+    connection.setRequestProperty(
+        "User-Agent",
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/122.0 Mobile Safari/537.36"
+    )
+    connection.setRequestProperty("Accept", "text/html,application/xhtml+xml")
+    connection.setRequestProperty("Accept-Language", "zh-CN,zh;q=0.9")
+    connection.setRequestProperty("Referer", "https://duanjubaike.cn/")
+    return try {
+        val status = connection.responseCode
+        if (status !in 200..299) {
+            throw IllegalStateException("短剧站点请求失败（HTTP $status）")
+        }
+        val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        parseShortDramaCatalog(html)
+    } finally {
+        connection.disconnect()
+    }
+}
+
 private fun writeShortDramaCache(context: android.content.Context, items: List<ShortDramaItem>) {
     ShortDramaCatalogMemory.snapshot = items to System.currentTimeMillis()
     val array = JSONArray()
@@ -155,12 +236,47 @@ fun ShortDramaScreen(
     val featured = remember(visibleItems) { visibleItems.take(6) }
     val pagerState = rememberPagerState(pageCount = { featured.size })
 
-    LaunchedEffect(isActive, shouldFetch, reloadKey) {
-        if (!shouldFetch) return@LaunchedEffect
+    val configuredList = remember(context) {
+        context.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
+            .getString("short_drama_base", SHORT_DRAMA_LIST).orEmpty().trim().ifBlank { SHORT_DRAMA_LIST }
+    }
+    val nativeListSource = remember(configuredList) {
+        runCatching { URL(configuredList).host.lowercase() == "duanjubaike.cn" ||
+            URL(configuredList).host.lowercase() == "www.duanjubaike.cn" }.getOrDefault(false)
+    }
+
+    LaunchedEffect(shouldFetch, reloadKey, nativeListSource) {
+        if (!shouldFetch || !nativeListSource) return@LaunchedEffect
+        loading = items.isEmpty()
+        error = ""
+        val fetched = runCatching {
+            withContext(Dispatchers.IO) { fetchShortDramaCatalog(configuredList) }
+        }
+        fetched.onSuccess { parsed ->
+            if (parsed.isNotEmpty()) {
+                items = parsed
+                retried = false
+                writeShortDramaCache(context.applicationContext, parsed)
+                error = ""
+            } else if (items.isEmpty()) {
+                error = "暂时没有获取到短剧列表，请点击重试"
+            }
+        }.onFailure { problem ->
+            if (items.isEmpty()) {
+                error = problem.message ?: "短剧列表加载失败，请检查网络后重试"
+            }
+        }
+        loading = false
+        shouldFetch = false
+    }
+
+    // Preserve the WebView fallback timeout only for user-configured non-duanjubaike sources.
+    LaunchedEffect(isActive, shouldFetch, reloadKey, nativeListSource) {
+        if (!shouldFetch || nativeListSource) return@LaunchedEffect
         loading = items.isEmpty()
         error = ""
         delay(20000)
-        if (shouldFetch) {
+        if (shouldFetch && !nativeListSource) {
             loading = false
             if (items.isEmpty()) error = "短剧列表加载超时，请点击重试"
             shouldFetch = false
@@ -234,7 +350,7 @@ fun ShortDramaScreen(
 
         // A cached catalog is rendered immediately. The hidden WebView is only mounted for an
         // initial load, an expired cache refresh, or an explicit retry.
-        if (shouldFetch) {
+        if (shouldFetch && !nativeListSource) {
             AndroidView(
                 modifier = Modifier.size(1.dp).alpha(0f),
                 factory = { viewContext ->
@@ -340,8 +456,6 @@ fun ShortDramaScreen(
                                 }
                             }
                         }
-                        val configuredList = viewContext.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
-                            .getString("short_drama_base", SHORT_DRAMA_LIST).orEmpty().trim().ifBlank { SHORT_DRAMA_LIST }
                         loadUrl(configuredList)
                     }
                 },
