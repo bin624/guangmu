@@ -614,7 +614,7 @@ fun MediaDetailScreen(
     var fullscreenPlayer by remember(target) { mutableStateOf(false) }
     SideEffect {
         hostActivity?.let { activity ->
-            activity.requestedOrientation = if (fullscreenPlayer)
+            activity.requestedOrientation = if (fullscreenPlayer && target.mediaType != "short_drama")
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
             controller.isAppearanceLightStatusBars = fullscreenPlayer
@@ -674,6 +674,7 @@ fun MediaDetailScreen(
     var playbackSourceManuallySelected by remember(target) { mutableStateOf(false) }
     var playingUrl by remember(target) { mutableStateOf<String?>(null) }
     var playingEpisodeName by remember(target) { mutableStateOf("") }
+    var autoAdvancedEpisodeUrl by remember(target) { mutableStateOf<String?>(null) }
     var playingHeaders by remember(target) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var playbackError by remember(target) { mutableStateOf<String?>(null) }
     var playbackBuffering by remember(target) { mutableStateOf(false) }
@@ -952,6 +953,32 @@ fun MediaDetailScreen(
         .map { it.name to it.url }
     val currentPlayerEpisodeIndex = playerEpisodes.indexOfFirst { it.second == playingUrl }
 
+    // Short dramas automatically advance once when the current episode reaches its end.
+    DisposableEffect(detailPlayer, target.mediaType, playingUrl, playerEpisodes, activePlaybackLine) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                val finishedUrl = playingUrl
+                if (target.mediaType == "short_drama" &&
+                    playbackState == Player.STATE_ENDED &&
+                    !finishedUrl.isNullOrBlank() &&
+                    autoAdvancedEpisodeUrl != finishedUrl
+                ) {
+                    autoAdvancedEpisodeUrl = finishedUrl
+                    val nextIndex = playerEpisodes.indexOfFirst { it.second == finishedUrl } + 1
+                    playerEpisodes.getOrNull(nextIndex)?.let { next ->
+                        failedPlaybackUrls = emptySet()
+                        pendingResumePosition = 0L
+                        playingHeaders = activePlaybackLine?.headers.orEmpty()
+                        playingEpisodeName = next.first
+                        playingUrl = next.second
+                    }
+                }
+            }
+        }
+        detailPlayer.addListener(listener)
+        onDispose { detailPlayer.removeListener(listener) }
+    }
+
     if (showDownloadDialog) {
         AlertDialog(
             onDismissRequest = { showDownloadDialog = false },
@@ -1042,7 +1069,8 @@ fun MediaDetailScreen(
             episode = playingEpisodeName,
             episodes = playerEpisodes,
             currentEpisodeIndex = currentPlayerEpisodeIndex,
-            landscape = true,
+            landscape = target.mediaType != "short_drama",
+            portraitFullscreen = target.mediaType == "short_drama",
             buffering = playbackBuffering,
             resolving = playbackResolving,
             error = playbackError,

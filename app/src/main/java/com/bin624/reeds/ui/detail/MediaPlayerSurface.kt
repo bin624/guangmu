@@ -66,6 +66,7 @@ internal fun MediaPlayerSurface(
     episodes: List<Pair<String, String>>,
     currentEpisodeIndex: Int,
     landscape: Boolean,
+    portraitFullscreen: Boolean = false,
     buffering: Boolean,
     resolving: Boolean,
     error: String?,
@@ -154,7 +155,7 @@ internal fun MediaPlayerSurface(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (landscape) Modifier.fillMaxHeight() else Modifier.aspectRatio(16f / 9f))
+            .then(if (landscape || portraitFullscreen) Modifier.fillMaxSize() else Modifier.aspectRatio(16f / 9f))
             .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
@@ -324,7 +325,7 @@ internal fun MediaPlayerSurface(
                 ).padding(if (landscape) 22.dp else 10.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                if (landscape) {
+                if (landscape || portraitFullscreen) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         PlayerIconControl(Icons.Outlined.ArrowBack, "返回详情", size = 40.dp) {
                             onExitFullscreen()
@@ -450,7 +451,7 @@ internal fun MediaPlayerSurface(
         }
     }
 
-    if (episodeDialogMounted && landscape) {
+    if (episodeDialogMounted && (landscape || portraitFullscreen)) {
         Dialog(
             onDismissRequest = { showEpisodes = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
