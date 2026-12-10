@@ -153,29 +153,71 @@ object SubscriptionSourceRepository {
 
             val resourceType = resource.optString("type")
             if (resourceType == "影视资源采集站") {
-                val api = normalizeResourceApi(resource.optString("address"))
-                    ?: return@withContext ResourceTestReport(name, false, false, false, "资源站地址无效，请检查网址")
-                val site = SubscriptionSite(name, api, 0, true, true)
+                val collectorArray = resource.optJSONArray("collectorSites")
+                val endpointPairs = if (collectorArray != null && collectorArray.length() > 0) {
+                    (0 until collectorArray.length()).mapNotNull { index ->
+                        val item = collectorArray.optJSONObject(index) ?: return@mapNotNull null
+                        item.optString("name").trim() to item.optString("address").trim()
+                    }
+                } else {
+                    listOf(name to resource.optString("address").trim())
+                }
+                val sites = endpointPairs.mapIndexedNotNull { index, endpoint ->
+                    val api = normalizeResourceApi(endpoint.second) ?: return@mapIndexedNotNull null
+                    SubscriptionSite(
+                        name = endpoint.first.ifBlank {
+                            if (endpointPairs.size == 1) name else "$name · 站点 " + (index + 1)
+                        },
+                        api = api,
+                        type = 0,
+                        searchable = true,
+                        quickSearch = true,
+                        resourceName = name
+                    )
+                }.take(8)
+                if (sites.isEmpty()) {
+                    return@withContext ResourceTestReport(name, false, false, false, "没有可用的采集站地址")
+                }
                 return@withContext try {
-                    // A single wd search is enough to prove the API is reachable. The previous
-                    // ac=list probe duplicated the request and delayed every manual test.
-                    val line = withTimeoutOrNull(7_000L) {
-                        searchSite(site, title, "", maxResults = 1).firstOrNull()
-                    } ?: return@withContext ResourceTestReport(name, false, false, false, "测试超时：接口响应过慢，请稍后重试")
+                    val outcomes = withTimeoutOrNull(10_000L) {
+                        coroutineScope {
+                            sites.map { site ->
+                                async {
+                                    try {
+                                        val lines = withTimeoutOrNull(8_500L) {
+                                            searchSite(site, title, "", maxResults = 1)
+                                        }
+                                        (lines != null) to lines.orEmpty()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Throwable) {
+                                        false to emptyList()
+                                    }
+                                }
+                            }.awaitAll()
+                        }
+                    } ?: return@withContext ResourceTestReport(name, false, false, false, "测试超时：采集站响应过慢，请稍后重试")
+                    val connected = outcomes.any { it.first }
+                    val lines = outcomes.flatMap { it.second }
+                    val sample = lines.firstOrNull()?.episodes?.firstOrNull()?.url.orEmpty()
                     ResourceTestReport(
                         resourceName = name,
-                        connected = true,
-                        searched = line != null,
-                        playbackLinkFound = line?.episodes?.isNotEmpty() == true,
-                        message = if (line == null) "接口连接成功，但没有搜索到测试影片" else "接口连接成功，搜索成功并提取到播放线路",
-                        playbackLineCount = if (line == null) 0 else 1,
-                        playbackEpisodeCount = line?.episodes?.size ?: 0,
-                        sampleUrl = line?.episodes?.firstOrNull()?.url.orEmpty()
+                        connected = connected,
+                        searched = lines.isNotEmpty(),
+                        playbackLinkFound = lines.any { it.episodes.isNotEmpty() },
+                        message = when {
+                            !connected -> "所有采集站连接失败"
+                            lines.isEmpty() -> "至少一个采集站连接成功，但未搜索到测试影片"
+                            else -> "连接成功，搜索成功并提取到播放线路"
+                        },
+                        playbackLineCount = lines.size,
+                        playbackEpisodeCount = lines.sumOf { it.episodes.size },
+                        sampleUrl = sample
                     )
-                } catch (error: kotlinx.coroutines.CancellationException) {
+                } catch (error: CancellationException) {
                     throw error
                 } catch (error: Throwable) {
-                    ResourceTestReport(name, false, false, false, "测试失败：${error.message ?: "接口无响应"}")
+                    ResourceTestReport(name, false, false, false, "测试失败：" + (error.message ?: "接口无响应"))
                 }
             }
 
@@ -642,17 +684,29 @@ object SubscriptionSourceRepository {
                 val resourceType = item.optString("type")
 
                 if (resourceType == "影视资源采集站") {
-                    val api = normalizeResourceApi(address) ?: return@async emptyList()
-                    return@async listOf(
+                    val resourceName = item.optString("name").ifBlank { "影视资源站" }
+                    val collectorArray = item.optJSONArray("collectorSites")
+                    val endpointPairs = if (collectorArray != null && collectorArray.length() > 0) {
+                        (0 until collectorArray.length()).mapNotNull { index ->
+                            val endpoint = collectorArray.optJSONObject(index) ?: return@mapNotNull null
+                            endpoint.optString("name").trim() to endpoint.optString("address").trim()
+                        }
+                    } else {
+                        listOf(resourceName to address)
+                    }
+                    return@async endpointPairs.mapIndexedNotNull { index, endpoint ->
+                        val api = normalizeResourceApi(endpoint.second) ?: return@mapIndexedNotNull null
                         SubscriptionSite(
-                            name = item.optString("name").ifBlank { "影视资源站" },
+                            name = endpoint.first.ifBlank {
+                                if (endpointPairs.size == 1) resourceName else "$resourceName · 站点 " + (index + 1)
+                            },
                             api = api,
                             type = 0,
                             searchable = true,
                             quickSearch = true,
-                            resourceName = item.optString("name").ifBlank { "影视资源站" }
+                            resourceName = resourceName
                         )
-                    )
+                    }
                 }
                 if (resourceType != "订阅源" && resourceType != "TVBox订阅源") {
                     return@async emptyList<SubscriptionSite>()
@@ -898,25 +952,3 @@ object SubscriptionSourceRepository {
     private fun parseSiteHeaders(site: JSONObject): Map<String, String> {
         val result = linkedMapOf<String, String>()
         val header = site.optJSONObject("header")
-        if (header != null) {
-            for (key in header.keys()) {
-                val value = header.optString(key)
-                if (key.isNotBlank() && value.isNotBlank()) result[key] = value
-            }
-        }
-        val ua = site.optString("ua").trim()
-        if (ua.isNotBlank() && result.keys.none { it.equals("User-Agent", true) }) {
-            result["User-Agent"] = ua
-        }
-        val referer = site.optString("referer").trim()
-        if (referer.isNotBlank() && result.keys.none { it.equals("Referer", true) }) {
-            result["Referer"] = referer
-        }
-        return result
-    }
-
-    private suspend fun getJson(url: String): JSONObject {
-        val body = getText(url, emptyMap()).trim().removePrefix("\uFEFF").trim()
-        return JSONObject(body)
-    }
-}

@@ -20,6 +20,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -806,6 +808,11 @@ private fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier {
 }
 
 
+private data class CollectorSite(
+    val name: String = "",
+    val address: String = ""
+)
+
 private data class ManagedResource(
     val id: Long,
     val type: String,
@@ -817,10 +824,99 @@ private data class ManagedResource(
     val format: String = "",
     val driveProviders: List<String> = emptyList(),
     val driveStatuses: Map<String, String> = emptyMap(),
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val collectorSites: List<CollectorSite> = emptyList()
 )
 
 private val DriveProviders = listOf("115 网盘", "百度网盘", "阿里云盘", "夸克网盘", "123 云盘", "移动云盘", "天翼云盘", "UC 网盘")
+
+@Composable
+private fun SwipeRevealResourceCard(
+    item: ManagedResource,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val shape = RoundedCornerShape(15.dp)
+    var deleteRevealed by remember(item.id) { mutableStateOf(false) }
+    val horizontalOffset by animateDpAsState(
+        targetValue = if (deleteRevealed) (-80).dp else 0.dp,
+        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        label = "resourceSwipeOffset"
+    )
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 76.dp),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Column(
+            Modifier.width(80.dp).heightIn(min = 76.dp)
+                .clip(shape).background(Color(0xFFFFE9EA))
+                .noRippleClickable(onDelete),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除媒体源",
+                tint = Color(0xFFD65360), modifier = Modifier.size(19.dp))
+            Text("删除", color = Color(0xFFD65360), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Row(
+            Modifier.fillMaxWidth()
+                .offset(x = horizontalOffset)
+                .then(
+                    if (selectionMode) Modifier
+                    else Modifier.pointerInput(item.id, selectionMode) {
+                        var totalDrag = 0f
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                totalDrag += dragAmount
+                            },
+                            onDragEnd = {
+                                if (totalDrag < -36f) deleteRevealed = true
+                                else if (totalDrag > 36f) deleteRevealed = false
+                                totalDrag = 0f
+                            },
+                            onDragCancel = { totalDrag = 0f }
+                        )
+                    }
+                )
+                .clip(shape).background(CardWhite)
+                .border(1.dp, AppOutline, shape)
+                .padding(start = 10.dp, end = 13.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selectionMode) {
+                CircularResourceCheck(checked = selected, onCheckedChange = onCheckedChange)
+            }
+            val summary = if (item.collectorSites.size > 1) {
+                item.collectorSites.size.toString() + " 个站点"
+            } else item.address
+            Column(
+                Modifier.weight(1f).padding(start = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(item.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.type, color = AppThemeAccent.value, fontSize = 10.sp)
+                Text(summary, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (!selectionMode) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    SourceToggle(item.enabled, onToggle)
+                    Icon(
+                        Icons.Outlined.Edit, contentDescription = "编辑媒体源",
+                        tint = AppThemeAccent.value,
+                        modifier = Modifier.size(30.dp).clip(CircleShape)
+                            .noRippleClickable(onEdit).padding(6.dp)
+                    )
+                }
+            }
+        }
+    }
+}
 
 private val ResourceGroups = listOf(
     "媒体服务器" to listOf("Emby", "Jellyfin"),
@@ -910,6 +1006,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
     var address by rememberSaveable { mutableStateOf("") }
+    var collectorSites by remember { mutableStateOf<List<CollectorSite>>(emptyList()) }
     var account by rememberSaveable { mutableStateOf("") }
     var secret by rememberSaveable { mutableStateOf("") }
     var remark by rememberSaveable { mutableStateOf("") }
@@ -935,6 +1032,11 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     put("driveProviders", org.json.JSONArray(item.driveProviders))
                     put("driveStatuses", org.json.JSONObject().apply { item.driveStatuses.forEach { (key, value) -> put(key, value) } })
                     put("enabled", item.enabled)
+                    put("collectorSites", org.json.JSONArray().apply {
+                        item.collectorSites.forEach { site ->
+                            put(org.json.JSONObject().put("name", site.name).put("address", site.address))
+                        }
+                    })
                 })
             }
             context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use { it.write(array.toString(2)) }
@@ -959,7 +1061,14 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 val item = array.optJSONObject(i) ?: continue
                 val importedType = item.optString("type").ifBlank { expectedType }
                 if (if (selectedTab == "直播") importedType != "直播源" else importedType !in ResourceTypes || importedType == "直播源") { skipped++; continue }
+                val importSiteArray = item.optJSONArray("collectorSites") ?: org.json.JSONArray()
+                val importedCollectorSites = (0 until importSiteArray.length()).mapNotNull { index ->
+                    val site = importSiteArray.optJSONObject(index) ?: return@mapNotNull null
+                    val siteAddress = site.optString("address").trim()
+                    if (siteAddress.isBlank()) null else CollectorSite(site.optString("name").trim(), siteAddress)
+                }
                 val itemAddress = item.optString("address").trim()
+                    .ifBlank { importedCollectorSites.firstOrNull()?.address.orEmpty() }
                 val itemName = item.optString("name").trim()
                 if (itemAddress.isBlank() || itemName.isBlank()) { skipped++; continue }
                 if (resources.any { it.type == expectedType && it.address.trim().equals(itemAddress, true) }) { skipped++; continue }
@@ -972,7 +1081,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     item.optString("account"), item.optString("secret"), item.optString("format"),
                     (0 until providers.length()).map { providers.optString(it) }.filter { it in DriveProviders },
                     DriveProviders.mapNotNull { provider -> statuses.optString(provider).takeIf { it.isNotBlank() }?.let { provider to it } }.toMap(),
-                    item.optBoolean("enabled", true)
+                    item.optBoolean("enabled", true),
+                    importedCollectorSites
                 ))
                 added++
             }
@@ -1089,6 +1199,16 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
                 val savedType = item.optString("type")
+                val savedCollectorArray = item.optJSONArray("collectorSites") ?: org.json.JSONArray()
+                val savedCollectorSites = (0 until savedCollectorArray.length()).mapNotNull { index ->
+                    val site = savedCollectorArray.optJSONObject(index) ?: return@mapNotNull null
+                    val siteAddress = site.optString("address").trim()
+                    if (siteAddress.isBlank()) null else CollectorSite(site.optString("name").trim(), siteAddress)
+                }.ifEmpty {
+                    if (savedType == "影视资源采集站" && item.optString("address").isNotBlank()) {
+                        listOf(CollectorSite("", item.optString("address").trim()))
+                    } else emptyList()
+                }
                 if (savedType in ResourceTypes) {
                     resources.add(
                         ManagedResource(
@@ -1102,7 +1222,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             item.optString("format"),
                             (item.optJSONArray("driveProviders") ?: org.json.JSONArray()).let { a -> (0 until a.length()).map { a.optString(it) }.filter { it in DriveProviders } },
                             item.optJSONObject("driveStatuses")?.let { obj -> DriveProviders.mapNotNull { p -> obj.optString(p).takeIf { it.isNotBlank() }?.let { p to it } }.toMap() } ?: emptyMap(),
-                            item.optBoolean("enabled", true)
+                            item.optBoolean("enabled", true),
+                            savedCollectorSites
                         )
                     )
                 }
@@ -1149,6 +1270,10 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         editingId = existing?.id
         name = existing?.name.orEmpty()
         address = existing?.address.orEmpty()
+        collectorSites = if (resourceType == "影视资源采集站") {
+            existing?.collectorSites?.takeIf { it.isNotEmpty() }
+                ?: listOf(CollectorSite("", existing?.address.orEmpty()))
+        } else emptyList()
         account = existing?.account.orEmpty()
         secret = existing?.secret.orEmpty()
         remark = existing?.remark.orEmpty()
@@ -1736,50 +1861,27 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
                                 items(filteredResources, key = { it.id }) { item ->
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Row(
-                                        Modifier.fillMaxWidth(0.8f).heightIn(min = 76.dp).clip(RoundedCornerShape(15.dp))
-                                            .background(CardWhite)
-                                            .padding(start = 10.dp, end = 13.dp, top = 8.dp, bottom = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
                                     val selectionMode = (mode == "rules" || mode == "live") && showBulkActions
-                                    if (selectionMode) {
-                                        CircularResourceCheck(
-                                            checked = item.id in selectedResourceIds,
-                                            onCheckedChange = { checked ->
-                                                selectedResourceIds = if (checked) {
-                                                    selectedResourceIds + item.id
-                                                } else {
-                                                    selectedResourceIds - item.id
-                                                }
+                                    SwipeRevealResourceCard(
+                                        item = item,
+                                        selectionMode = selectionMode,
+                                        selected = item.id in selectedResourceIds,
+                                        onCheckedChange = { checked ->
+                                            selectedResourceIds = if (checked) {
+                                                selectedResourceIds + item.id
+                                            } else {
+                                                selectedResourceIds - item.id
                                             }
-                                        )
-                                    }
-                                    Column(Modifier.weight(1f).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(item.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(item.type, color = AppThemeAccent.value, fontSize = 10.sp)
-                                        Text(item.address, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    if (!selectionMode) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                            SourceToggle(item.enabled) {
-                                                val enabled = !item.enabled
-                                                val index = resources.indexOfFirst { it.id == item.id }
-                                                if (index >= 0) resources[index] = resources[index].copy(enabled = enabled)
-                                                persist()
-                                            }
-                                            Icon(
-                                                Icons.Outlined.Edit, contentDescription = "编辑媒体源",
-                                                tint = AppThemeAccent.value,
-                                                modifier = Modifier.size(30.dp).clip(CircleShape)
-                                                    .noRippleClickable { resetEditor(item.type, item) }.padding(6.dp)
-                                            )
-                                        }
-                                    }
-                                    }
-                                    }
+                                        },
+                                        onToggle = {
+                                            val enabled = !item.enabled
+                                            val index = resources.indexOfFirst { it.id == item.id }
+                                            if (index >= 0) resources[index] = resources[index].copy(enabled = enabled)
+                                            persist()
+                                        },
+                                        onEdit = { resetEditor(item.type, item) },
+                                        onDelete = { pendingDeleteResource = item }
+                                    )
                                 }
                                 item {
                                     Text(
@@ -1975,25 +2077,82 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                         ) {
                             Text("基本信息", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.height(12.dp))
-                            ConfigInput("名称", name, { name = it }, "填写便于识别的名称")
+                            ConfigInput("名称", name, { name = it }, "填写便于识别的名称", singleLine = false)
                             Spacer(Modifier.height(10.dp))
-                            ConfigInput(addressLabel, address, { address = it }, addressHint, singleLine = false)
+                            if (type == "影视资源采集站") {
+                                Text("采集站点", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(7.dp))
+                                collectorSites.forEachIndexed { index, site ->
+                                    Column(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                            .background(FieldSurface).border(1.dp, AppOutline, RoundedCornerShape(14.dp))
+                                            .padding(11.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("站点 " + (index + 1), color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f))
+                                            Text("删除", color = Color(0xFFD45E68), fontSize = 11.sp,
+                                                modifier = Modifier.noRippleClickable {
+                                                    collectorSites = collectorSites.filterIndexed { siteIndex, _ -> siteIndex != index }
+                                                }.padding(horizontal = 8.dp, vertical = 5.dp))
+                                        }
+                                        ConfigInput(
+                                            "站点名称（选填）",
+                                            site.name,
+                                            { value ->
+                                                collectorSites = collectorSites.toMutableList().also {
+                                                    it[index] = it[index].copy(name = value)
+                                                }
+                                            },
+                                            "例如：主站 / 备用站",
+                                            singleLine = false
+                                        )
+                                        ConfigInput(
+                                            "接口地址",
+                                            site.address,
+                                            { value ->
+                                                collectorSites = collectorSites.toMutableList().also {
+                                                    it[index] = it[index].copy(address = value)
+                                                }
+                                            },
+                                            "例如：https://example.com/api.php/provide/vod/",
+                                            singleLine = false
+                                        )
+                                    }
+                                    Spacer(Modifier.height(9.dp))
+                                }
+                                Text(
+                                    "＋ 添加站点",
+                                    color = AppThemeAccent.value,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                        .background(AccentContainer)
+                                        .noRippleClickable { collectorSites = collectorSites + CollectorSite() }
+                                        .padding(vertical = 11.dp)
+                                )
+                            } else {
+                                ConfigInput(addressLabel, address, { address = it }, addressHint, singleLine = false)
+                            }
                             if (hasCredentials) {
                                 Spacer(Modifier.height(10.dp))
                                 ConfigInput(
                                     if (type == "影视资源采集站") "网站账号（选填）" else "登录用户名",
-                                    account, { account = it }, "填写账号"
+                                    account, { account = it }, "填写账号", singleLine = false
                                 )
                                 Spacer(Modifier.height(10.dp))
                                 ConfigInput(
                                     if (type == "影视资源采集站") "网站密码（选填）" else "登录密码",
                                     secret, { secret = it }, "填写密码",
-                                    password = true
+                                    password = true,
+                                    singleLine = true
                                 )
                             }
                             if (showRemark) {
                                 Spacer(Modifier.height(10.dp))
-                                ConfigInput("备注（选填）", remark, { remark = it }, "填写补充说明")
+                                ConfigInput("备注（选填）", remark, { remark = it }, "填写补充说明", singleLine = false)
                             }
                         }
                     }
@@ -2020,16 +2179,24 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             "测试连接",
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FieldSurface)
                                 .noRippleClickable {
-                                    if (name.isBlank() || address.isBlank()) {
-                                        Toast.makeText(context, "请先填写名称和连接地址", Toast.LENGTH_SHORT).show()
+                                    val testSites = if (type == "影视资源采集站") {
+                                        collectorSites.map { it.copy(name = it.name.trim(), address = it.address.trim()) }
+                                            .filter { it.address.isNotBlank() }
+                                    } else emptyList()
+                                    val testAddress = if (type == "影视资源采集站") {
+                                        testSites.firstOrNull()?.address.orEmpty()
+                                    } else address.trim()
+                                    if (name.isBlank() || testAddress.isBlank()) {
+                                        Toast.makeText(context, "请填写名称和至少一个有效接口地址", Toast.LENGTH_SHORT).show()
                                     } else {
                                         val testItem = ManagedResource(
-                                            editingId ?: System.currentTimeMillis(), type, name.trim(), address.trim(),
+                                            editingId ?: System.currentTimeMillis(), type, name.trim(), testAddress,
                                             remark.trim(), account.trim(), secret.trim(),
                                             resources.firstOrNull { it.id == editingId }?.format.orEmpty(),
                                             resources.firstOrNull { it.id == editingId }?.driveProviders.orEmpty(),
                                             resources.firstOrNull { it.id == editingId }?.driveStatuses.orEmpty(),
-                                            resources.firstOrNull { it.id == editingId }?.enabled ?: true
+                                            resources.firstOrNull { it.id == editingId }?.enabled ?: true,
+                                            testSites
                                         )
                                         val existingIndex = resources.indexOfFirst { it.id == editingId }
                                         if (existingIndex >= 0) resources[existingIndex] = testItem else resources.add(testItem)
@@ -2066,26 +2233,35 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(15.dp))
                                     .background(AppThemeAccent.value)
                                     .noRippleClickable {
-                                        if (name.isNotBlank() && address.isNotBlank()) {
+                                        val savedCollectorSites = if (type == "影视资源采集站") {
+                                            collectorSites.map { it.copy(name = it.name.trim(), address = it.address.trim()) }
+                                                .filter { it.address.isNotBlank() }
+                                        } else emptyList()
+                                        val savedAddress = if (type == "影视资源采集站") {
+                                            savedCollectorSites.firstOrNull()?.address.orEmpty()
+                                        } else address.trim()
+                                        if (name.isNotBlank() && savedAddress.isNotBlank()) {
                                             val item = ManagedResource(
                                                 editingId ?: System.currentTimeMillis(),
                                                 type,
                                                 name.trim(),
-                                                address.trim(),
+                                                savedAddress,
                                                 remark.trim(),
                                                 account.trim(),
                                                 secret.trim(),
                                                 resources.firstOrNull { it.id == editingId }?.format.orEmpty(),
                                                 resources.firstOrNull { it.id == editingId }?.driveProviders.orEmpty(),
                                                 resources.firstOrNull { it.id == editingId }?.driveStatuses.orEmpty(),
-                                                resources.firstOrNull { it.id == editingId }?.enabled ?: true
+                                                resources.firstOrNull { it.id == editingId }?.enabled ?: true,
+                                                savedCollectorSites
                                             )
                                             val index = resources.indexOfFirst { it.id == editingId }
                                             if (index >= 0) resources[index] = item else resources.add(item)
                                             persist()
                                             selectedTab = if (type == "直播源") "直播" else "订阅"
                                             closeEditor(returnToPicker = false)
-                                            // Connection tests are run explicitly from the editor.
+                                        } else {
+                                            Toast.makeText(context, "请填写资源名称和至少一个有效接口地址", Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                     .padding(vertical = 13.dp),
@@ -2186,7 +2362,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 private val MediaSourceGroups: List<Triple<String, String, List<String>>> = listOf(
     Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
     Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
-    Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"))
+    Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")),
+    Triple("影视采集", "一个资源配置内管理多个站点", listOf("影视资源采集站"))
 )
 
 @Composable
@@ -2838,18 +3015,28 @@ private fun ConfigInput(
     singleLine: Boolean = true,
     password: Boolean = false
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(label, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         androidx.compose.material.TextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .border(
+                    1.dp,
+                    if (isFocused) AppThemeAccent.value else AppOutline,
+                    RoundedCornerShape(12.dp)
+                ),
+            interactionSource = interactionSource,
             singleLine = singleLine,
             minLines = if (singleLine) 1 else 2,
+            maxLines = if (singleLine) 1 else 5,
             placeholder = { Text(placeholder, color = Muted, fontSize = 11.sp) },
             visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
             colors = androidx.compose.material.TextFieldDefaults.textFieldColors(
-                backgroundColor = Color.White,
+                backgroundColor = FieldSurface,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 cursorColor = AppThemeAccent.value
@@ -2877,8 +3064,9 @@ private fun persistResources(
                 put("driveProviders", org.json.JSONArray(item.driveProviders))
                 put("driveStatuses", org.json.JSONObject().apply { item.driveStatuses.forEach { (provider, status) -> put(provider, status) } })
                 put("enabled", item.enabled)
+                put("collectorSites", org.json.JSONArray().apply {
+                    item.collectorSites.forEach { site ->
+                        put(org.json.JSONObject().put("name", site.name).put("address", site.address))
+                    }
+                })
             }
-        )
-    }
-    preferences.edit().putString("items", array.toString()).apply()
-}
