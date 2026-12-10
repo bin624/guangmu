@@ -3062,7 +3062,9 @@ private fun persistResources(
                 put("secret", item.secret)
                 put("format", item.format)
                 put("driveProviders", org.json.JSONArray(item.driveProviders))
-                put("driveStatuses", org.json.JSONObject().apply { item.driveStatuses.forEach { (provider, status) -> put(provider, status) } })
+                put("driveStatuses", org.json.JSONObject().apply {
+                    item.driveStatuses.forEach { (provider, status) -> put(provider, status) }
+                })
                 put("enabled", item.enabled)
                 put("collectorSites", org.json.JSONArray().apply {
                     item.collectorSites.forEach { site ->
@@ -3070,3 +3072,7 @@ private fun persistResources(
                     }
                 })
             }
+        )
+    }
+    preferences.edit().putString("items", array.toString()).apply()
+}
