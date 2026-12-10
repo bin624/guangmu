@@ -118,17 +118,17 @@ private fun stripShortDramaMarkup(value: String): String {
 private fun parseShortDramaCatalog(html: String): List<ShortDramaItem> {
     val flags = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     val cardPattern = Regex(
-        """<a\\b[^>]*href\\s*=\\s*["'](?:https?://(?:www\\.)?duanjubaike\\.cn)?/drama/(\\d+)(?:[?#][^"']*)?["'][^>]*>(.*?)</a>""",
+        """<a\b[^>]*href\s*=\s*["'](?:https?://(?:www\.)?duanjubaike\.cn)?/drama/(\d+)(?:[?#][^"']*)?["'][^>]*>(.*?)</a>""",
         flags
     )
-    val titlePattern = Regex("""<h3\\b[^>]*>(.*?)</h3>""", flags)
-    val imagePattern = Regex("""<img\\b[^>]*?\\bsrc\\s*=\\s*["']([^"']+)["']""", flags)
+    val titlePattern = Regex("""<h3\b[^>]*>(.*?)</h3>""", flags)
+    val imagePattern = Regex("""<img\b[^>]*?\bsrc\s*=\s*["']([^"']+)["']""", flags)
     val tagContainerPattern = Regex(
-        """<div\\b[^>]*class\\s*=\\s*["'][^"']*mt-2[^"']*flex-wrap[^"']*["'][^>]*>(.*?)</div>""",
+        """<div\b[^>]*class\s*=\s*["'][^"']*mt-2[^"']*flex-wrap[^"']*["'][^>]*>(.*?)</div>""",
         flags
     )
-    val spanPattern = Regex("""<span\\b[^>]*>(.*?)</span>""", flags)
-    val ratingPattern = Regex("""(?<!\\d)([0-9]\\.[0-9])(?!\\d)""")
+    val spanPattern = Regex("""<span\b[^>]*>(.*?)</span>""", flags)
+    val ratingPattern = Regex("""(?<!\d)([0-9]\.[0-9])(?!\d)""")
     val seen = HashSet<String>()
     return buildList {
         cardPattern.findAll(html).forEach { match ->
