@@ -104,6 +104,7 @@ fun ReedsApp() {
     var homeInitialReady by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var searchInitialQuery by remember { mutableStateOf("") }
+    var searchIsShortDrama by remember { mutableStateOf(false) }
     var liveFullscreen by remember { mutableStateOf(false) }
     var profileDestination by rememberSaveable { mutableStateOf("") }
     var lastProfileDestination by remember { mutableStateOf(ProfileDestination.SETTINGS) }
@@ -203,13 +204,14 @@ fun ReedsApp() {
                                 onOpenDetail = { mediaType, id, title, poster ->
                                     detailStack = detailStack + MediaDetailTarget(mediaType, id, title, poster)
                                 },
-                                onSearch = { title -> searchInitialQuery = title; showSearch = true }
+                                onSearch = { title -> searchInitialQuery = title; searchIsShortDrama = false; showSearch = true }
                             )
                             1 -> ShortDramaScreen(
                                 modifier = Modifier.fillMaxSize(),
                                 isActive = pagerState.currentPage == 1,
                                 onSearch = { title ->
                                     searchInitialQuery = title
+                                    searchIsShortDrama = true
                                     showSearch = true
                                 }
                             )
@@ -275,7 +277,7 @@ fun ReedsApp() {
 
         LiquidGlassSearchButton(
             backdrop = pageBackdrop,
-            onClick = { searchInitialQuery = ""; showSearch = true },
+            onClick = { searchInitialQuery = ""; searchIsShortDrama = false; showSearch = true },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 25.dp, bottom = 105.dp)
@@ -310,12 +312,13 @@ fun ReedsApp() {
                 onBack = { showSearch = false },
                 onOpenDetail = { item, title, poster ->
                     detailStack = detailStack + MediaDetailTarget(
-                        mediaType = "search", id = title, title = title, posterUrl = poster,
+                        mediaType = if (searchIsShortDrama) "short_drama" else "search", id = if (searchIsShortDrama) item.vodId else title, title = title, posterUrl = poster,
                         resourceName = item.resourceName, sourceSiteName = item.siteName,
                         sourceVodId = item.vodId, sourceMediaType = item.mediaType
                     )
                 },
                 initialQuery = searchInitialQuery,
+                shortDramaMode = searchIsShortDrama,
                 isActive = detailStack.isEmpty(),
                 backdrop = pageBackdrop,
                 modifier = Modifier.fillMaxSize().clipToBounds().background(PageBackground)

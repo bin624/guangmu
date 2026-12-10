@@ -1811,15 +1811,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     Column(Modifier.fillMaxSize()) {
                         if (searchableRepository) {
                             val searchShape = RoundedCornerShape(50)
-                            val searchGlass = if (backdrop != null) Modifier.drawBackdrop(
-                                backdrop = backdrop,
-                                shape = { searchShape },
-                                effects = { vibrancy(); blur(8.dp.toPx()); lens(10.dp.toPx(), 12.dp.toPx()) },
-                                highlight = { Highlight.Default.copy(alpha = 0.58f) },
-                                shadow = { Shadow(alpha = 0.14f) },
-                                innerShadow = { InnerShadow(radius = 5.dp, alpha = 0.08f) },
-                                onDrawSurface = { drawRect(Color.White.copy(alpha = 0.18f)) }
-                            ) else Modifier.background(FieldSurface)
+                            val searchGlass = Modifier.background(FieldSurface)
                             Row(
                                 Modifier.fillMaxWidth()
                                     .padding(horizontal = 18.dp, vertical = 8.dp)

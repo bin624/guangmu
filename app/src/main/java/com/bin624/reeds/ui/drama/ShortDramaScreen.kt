@@ -53,10 +53,10 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 
 private const val SHORT_DRAMA_LIST = "https://duanjubaike.cn/drama/list"
-private const val SHORT_DRAMA_PREFS = "guangmu_short_drama_cache"
+internal const val SHORT_DRAMA_PREFS = "guangmu_short_drama_cache"
 private const val SHORT_DRAMA_CACHE_TTL = 7L * 24L * 60L * 60L * 1000L
 
-private data class ShortDramaItem(
+data class ShortDramaItem(
     val id: String,
     val title: String,
     val poster: String,
@@ -79,7 +79,7 @@ private object ShortDramaImages {
     }
 }
 
-private fun readShortDramaCache(context: android.content.Context): Pair<List<ShortDramaItem>, Long> {
+internal fun readShortDramaCache(context: android.content.Context): Pair<List<ShortDramaItem>, Long> {
     ShortDramaCatalogMemory.snapshot?.let { if (it.first.isNotEmpty()) return it }
     val prefs = context.getSharedPreferences(SHORT_DRAMA_PREFS, android.content.Context.MODE_PRIVATE)
     val updatedAt = prefs.getLong("updated_at", 0L)

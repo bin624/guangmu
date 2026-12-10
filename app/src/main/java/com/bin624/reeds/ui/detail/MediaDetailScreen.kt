@@ -348,6 +348,24 @@ private fun parseDoubanDetail(target: MediaDetailTarget, html: String): MediaDet
     return MediaDetailData(title, overview, poster, poster, year, genres, rating, "", cast, gallery, emptyList())
 }
 
+private fun parseShortDramaDetail(target: MediaDetailTarget, html: String): MediaDetailData {
+    fun meta(property: String): String {
+        val tag = Regex("(?is)<meta[^>]+(?:property|name)=[\\\"']$property[\\\"'][^>]*>").find(html)?.value.orEmpty()
+        return Regex("(?is)content=[\\\"'](.*?)[\\\"']").find(tag)?.groupValues?.getOrNull(1).orEmpty()
+            .replace("&amp;", "&").replace("&quot;", "\\"").replace("&#39;", "'")
+    }
+    val title = meta("og:title").ifBlank {
+        Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.getOrNull(1).orEmpty()
+    }.replace(Regex("\\s*[-|_]\\s*.*$"), "").ifBlank { target.title }
+    val overview = meta("og:description").ifBlank { meta("description") }
+    val poster = meta("og:image").takeIf { it.startsWith("http") } ?: target.posterUrl
+    val tags = meta("keywords").split(",", "，").map { it.trim() }.filter { it.isNotBlank() }.take(8)
+    val year = Regex("(?:19|20)\\d{2}").find(html)?.value.orEmpty()
+    val gallery = Regex("(?is)<img[^>]+(?:src|data-src)=[\\\"'](https?://[^\\\"']+)[\\\"']").findAll(html)
+        .map { it.groupValues[1] }.distinct().take(8).toList()
+    return MediaDetailData(title, overview, poster, poster, year, tags, "", "", emptyList(), gallery, emptyList())
+}
+
 private object MediaDetailRepository {
     private val memory = ConcurrentHashMap<String, Pair<Long, MediaDetailData>>()
     @Volatile private var client: OkHttpClient? = null
@@ -382,6 +400,23 @@ private object MediaDetailRepository {
     suspend fun load(context: Context, target: MediaDetailTarget): MediaDetailData = withContext(Dispatchers.IO) {
         val key = target.mediaType + "-" + target.id + if (target.mediaType == "search") "|${target.resourceName}|${target.sourceSiteName}" else ""
         cached(target)?.let { return@withContext it }
+        if (target.mediaType == "short_drama") {
+            val prefs = context.applicationContext.getSharedPreferences("guangmu_resource_configs", Context.MODE_PRIVATE)
+            val configuredBase = prefs.getString("short_drama_base", "https://duanjubaike.cn/drama/list").orEmpty().trim()
+            val detailUrl = target.id.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                ?: throw IOException("短剧详情地址无效")
+            val request = Request.Builder().url(detailUrl)
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/122.0 Mobile Safari/537.36")
+                .header("Referer", configuredBase)
+                .build()
+            val html = client(context).newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("短剧详情加载失败：HTTP " + response.code)
+                response.body?.string().orEmpty()
+            }
+            val result = parseShortDramaDetail(target, html)
+            memory[key] = System.currentTimeMillis() to result
+            return@withContext result
+        }
         if (target.mediaType == "douban") {
             val request = Request.Builder().url("https://m.douban.com/subject/" + target.id + "/")
                 .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/122.0 Mobile Safari/537.36")

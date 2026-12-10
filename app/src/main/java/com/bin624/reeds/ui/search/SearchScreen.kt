@@ -104,6 +104,7 @@ fun SearchScreen(
     onBack: () -> Unit,
     onOpenDetail: (SubscriptionMediaResult, String, String?) -> Unit,
     initialQuery: String = "",
+    shortDramaMode: Boolean = false,
     isActive: Boolean = true,
     backdrop: Backdrop? = null,
     modifier: Modifier = Modifier
@@ -142,12 +143,17 @@ fun SearchScreen(
     }
 
     // Read the enabled source list once when the page opens. This does not trigger a media search.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(shortDramaMode) {
         try {
+            if (shortDramaMode) {
+                val catalog = com.bin624.reeds.ui.drama.readShortDramaCache(context.applicationContext).first
+                sources = if (catalog.isNotEmpty()) listOf("短剧百科") else emptyList()
+            } else {
             val response = SubscriptionSourceRepository.searchCatalog(context.applicationContext, "")
             sources = response.sources
             if (selectedSource != "全部订阅源" && selectedSource !in sources) {
                 selectedSource = "全部订阅源"
+            }
             }
         } catch (problem: Throwable) {
             if (problem is kotlinx.coroutines.CancellationException) throw problem
@@ -157,7 +163,8 @@ fun SearchScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(shortDramaMode) {
+        if (shortDramaMode) { hotSearches = emptyList(); hotLoading = false; return@LaunchedEffect }
         hotLoading = true
         try {
             val prefs = context.getSharedPreferences("guangmu_resource_configs", android.content.Context.MODE_PRIVATE)
@@ -189,9 +196,34 @@ fun SearchScreen(
 
     // Only an explicit submit (button or keyboard Search) changes searchVersion and starts a request.
     // Typing in the input field never starts or restarts a network search.
-    LaunchedEffect(searchVersion, sourcesLoaded) {
+    LaunchedEffect(searchVersion, sourcesLoaded, shortDramaMode) {
         val keyword = pendingSearch?.trim().orEmpty()
         if (keyword.isBlank() || !sourcesLoaded) return@LaunchedEffect
+
+        if (shortDramaMode) {
+            val requestVersion = searchVersion
+            searchRequested = true
+            loading = true
+            searched = false
+            error = ""
+            selectedSource = "全部订阅源"
+            delay(60)
+            val catalog = com.bin624.reeds.ui.drama.readShortDramaCache(context.applicationContext).first
+            val matches = catalog.asSequence().filter { it.title.contains(keyword, ignoreCase = true) }
+                .map { item -> SubscriptionMediaResult("短剧百科", "短剧百科", item.title, "", item.poster.takeIf { it.isNotBlank() }, item.tags, item.url.ifBlank { item.id }, "short_drama") }
+                .toList()
+            if (requestVersion == searchVersion) {
+                sources = if (catalog.isNotEmpty()) listOf("短剧百科") else emptyList()
+                allResults = matches
+                completedSources = 1
+                totalSources = 1
+                failedSources = 0
+                searched = true
+                loading = false
+                if (catalog.isEmpty()) error = "短剧底座暂无缓存内容，请先打开短剧页面加载目录"
+            }
+            return@LaunchedEffect
+        }
 
         if (sources.isEmpty()) {
             searchRequested = false
