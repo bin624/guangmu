@@ -2182,17 +2182,19 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 }
 
 
+// Hoisted out of the composable: rebuilt on every recomposition before.
+private val MediaSourceGroups: List<Triple<String, String, List<String>>> = listOf(
+    Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
+    Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
+    Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"))
+)
+
 @Composable
 private fun MediaSourcePickerPage(
     backdrop: Backdrop?,
     onBack: () -> Unit,
     onSelect: (String) -> Unit
 ) {
-    val pickerGroups = listOf(
-        Triple("媒体服务器", "连接你的影视媒体库", listOf("Emby", "Jellyfin")),
-        Triple("文件服务", "聚合存储与 WebDAV", listOf("Alist", "WebDAV")),
-        Triple("网盘", "添加账号，浏览云端文件", listOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"))
-    )
     val configuration = LocalConfiguration.current
     val scale = (configuration.screenWidthDp / 428f).coerceIn(0.82f, 1f)
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -2259,7 +2261,7 @@ private fun MediaSourcePickerPage(
                     modifier = Modifier.padding(top = 2.dp * scale, bottom = 26.dp * scale)
                 )
             }
-            items(pickerGroups) { group ->
+            items(MediaSourceGroups) { group ->
                 Column(Modifier.padding(bottom = 26.dp * scale)) {
                     Row(
                         verticalAlignment = Alignment.Bottom,

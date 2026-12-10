@@ -7,6 +7,7 @@
 -keep class com.github.catvod.** { *; }
 -keep class com.github.tvbox.** { *; }
 -keep class com.bin624.reeds.data.source.TvBoxSpiderRuntime { *; }
+-keep class com.bin624.reeds.data.source.SubscriptionSourceRepository { *; }
 -dontwarn com.github.catvod.**
 -dontwarn com.github.tvbox.**
 
@@ -17,6 +18,7 @@
 # --- 枚举 ----------------------------------------------------------------
 # ProfileDestination.valueOf(...) looks enums up by name.
 -keepclassmembers enum * { *; }
+-keepnames enum * { *; }
 
 # --- 第三方库的已知告警 ------------------------------------------------------
 -dontwarn org.conscrypt.**
