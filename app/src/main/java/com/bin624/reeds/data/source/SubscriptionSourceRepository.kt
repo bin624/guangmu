@@ -680,8 +680,10 @@ object SubscriptionSourceRepository {
                 loadLimit.withPermit {
                 if (!item.optBoolean("enabled", true)) return@async emptyList<SubscriptionSite>()
                 val address = item.optString("address").trim()
-                if (address.isBlank()) return@async emptyList<SubscriptionSite>()
                 val resourceType = item.optString("type")
+                if (address.isBlank() && resourceType != "影视资源采集站") {
+                    return@async emptyList<SubscriptionSite>()
+                }
 
                 if (resourceType == "影视资源采集站") {
                     val resourceName = item.optString("name").ifBlank { "影视资源站" }
@@ -952,7 +954,7 @@ object SubscriptionSourceRepository {
     private fun parseSiteHeaders(site: JSONObject): Map<String, String> {
         val result = linkedMapOf<String, String>()
         val header = site.optJSONObject("header")
-if (header != null) {
+        if (header != null) {
             for (key in header.keys()) {
                 val value = header.optString(key)
                 if (key.isNotBlank() && value.isNotBlank()) result[key] = value
