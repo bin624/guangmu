@@ -11,8 +11,8 @@ android {
         applicationId = "com.ayou.gm"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.4.8"
+        versionCode = 23
+        versionName = "0.4.9"
     }
 
     // The CI APK is a debug build: shrink it with R8 so its size stays close to a release build.

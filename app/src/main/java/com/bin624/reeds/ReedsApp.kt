@@ -106,9 +106,15 @@ fun ReedsApp() {
     var searchInitialQuery by remember { mutableStateOf("") }
     var liveFullscreen by remember { mutableStateOf(false) }
     var profileDestination by rememberSaveable { mutableStateOf("") }
+    var lastProfileDestination by remember { mutableStateOf(ProfileDestination.SETTINGS) }
     var detailStack by remember { mutableStateOf<List<MediaDetailTarget>>(emptyList()) }
     var lastDetailTarget by remember { mutableStateOf<MediaDetailTarget?>(null) }
     androidx.compose.runtime.SideEffect { detailStack.lastOrNull()?.let { lastDetailTarget = it } }
+    androidx.compose.runtime.SideEffect {
+        if (profileDestination.isNotEmpty()) {
+            runCatching { ProfileDestination.valueOf(profileDestination) }.getOrNull()?.let { lastProfileDestination = it }
+        }
+    }
     BackHandler(enabled = detailStack.isNotEmpty() || showSearch || profileDestination.isNotEmpty()) {
         when {
             detailStack.isNotEmpty() -> detailStack = detailStack.dropLast(1)
@@ -186,7 +192,7 @@ fun ReedsApp() {
                         state = pagerState,
                         userScrollEnabled = false,
                         modifier = Modifier.fillMaxSize().clipToBounds(),
-                        beyondViewportPageCount = 0,
+                        beyondViewportPageCount = 1,
                         pageSpacing = 0.dp,
                         key = { page -> "main-page-$page" }
                     ) { page ->
@@ -282,7 +288,7 @@ fun ReedsApp() {
             enter = PageEnter,
             exit = PageExit
         ) {
-            val destination = runCatching { ProfileDestination.valueOf(profileDestination) }.getOrDefault(ProfileDestination.SETTINGS)
+            val destination = lastProfileDestination
             ProfileDestinationScreen(
                 destination = destination,
                 onBack = { profileDestination = "" },

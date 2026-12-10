@@ -143,6 +143,7 @@ fun ShortDramaScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var reloadKey by remember { mutableIntStateOf(0) }
+    var retried by remember { mutableStateOf(false) }
     var shouldFetch by remember {
         mutableStateOf(
             cache.first.isEmpty() ||
@@ -158,7 +159,7 @@ fun ShortDramaScreen(
         if (!shouldFetch) return@LaunchedEffect
         loading = items.isEmpty()
         error = ""
-        delay(45000)
+        delay(20000)
         if (shouldFetch) {
             loading = false
             if (items.isEmpty()) error = "短剧列表加载超时，请点击重试"
@@ -308,6 +309,7 @@ fun ShortDramaScreen(
                                         }
                                         if (parsed.isNotEmpty()) {
                                             items = parsed
+                                            retried = false
                                             writeShortDramaCache(context.applicationContext, parsed)
                                             error = ""
                                         } else if (items.isEmpty()) {
@@ -328,8 +330,13 @@ fun ShortDramaScreen(
                             ) {
                                 if (request?.isForMainFrame == true) {
                                     loading = false
-                                    if (items.isEmpty()) error = "短剧数据加载失败，请检查网络"
-                                    shouldFetch = false
+                                    if (items.isEmpty() && !retried) {
+                                        retried = true
+                                        reloadKey++
+                                    } else {
+                                        if (items.isEmpty()) error = "短剧数据加载失败，请检查网络"
+                                        shouldFetch = false
+                                    }
                                 }
                             }
                         }

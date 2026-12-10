@@ -1890,7 +1890,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     )
     if (editorIsBottomSheet && editorScrim > 0.01f) {
         Box(
-            Modifier.fillMaxSize().statusBarsPadding().zIndex(8.5f)
+            Modifier.fillMaxSize().zIndex(8.5f)
                 .background(Color.Black.copy(alpha = (if (AppThemeDark.value) 0.62f else 0.34f) * editorScrim))
                 .noRippleClickable { closeEditor() }
         )
