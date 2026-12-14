@@ -274,7 +274,7 @@ object QuarkDriveAuth {
 
         fun cookieHeader(): String = synchronized(lock) {
             cookies.values
-                .filter { it.domain.endsWith("quark.cn", ignoreCase = true) && !it.expired() }
+                .filter { it.domain.endsWith("quark.cn", ignoreCase = true) && it.expiresAt > System.currentTimeMillis() }
                 .joinToString("; ") { "${it.name}=${it.value}" }
         }
     }

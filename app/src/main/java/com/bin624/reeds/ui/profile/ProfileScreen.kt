@@ -111,6 +111,7 @@ import com.bin624.reeds.data.source.SubscriptionSourceRepository
 import com.bin624.reeds.data.source.SubscriptionSite
 import com.bin624.reeds.data.source.ResourceTestReport
 import com.bin624.reeds.data.source.Drive115Auth
+import com.bin624.reeds.data.source.DriveCredentialVault
 import com.bin624.reeds.data.source.DriveProviderDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -832,7 +833,23 @@ private data class ManagedResource(
     val collectorSites: List<CollectorSite> = emptyList()
 )
 
-private val DriveProviders = listOf("115 网盘", "百度网盘", "阿里云盘", "夸克网盘", "123 云盘", "移动云盘", "天翼云盘", "UC 网盘")
+private val DriveProviders = listOf(
+    "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘",
+    "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘"
+)
+
+private fun defaultDriveLoginUrl(provider: String): String? = when (provider) {
+    "夸克网盘" -> "https://pan.quark.cn/"
+    "百度网盘" -> "https://pan.baidu.com/"
+    "阿里云盘" -> "https://www.alipan.com/"
+    "UC 网盘" -> "https://drive.uc.cn/"
+    "115 网盘" -> "https://115.com/"
+    "天翼云盘" -> "https://cloud.189.cn/"
+    "迅雷网盘" -> "https://pan.xunlei.com/"
+    "123 云盘" -> "https://www.123pan.com/"
+    "移动云盘" -> "https://caiyun.139.com/"
+    else -> null
+}
 
 @Composable
 private fun SwipeRevealResourceCard(
@@ -1029,6 +1046,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     var tmdbCustomKey by rememberSaveable { mutableStateOf(preferences.getString("tmdb_custom_key", "").orEmpty()) }
     var type by rememberSaveable { mutableStateOf("Emby") }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var driveCredentialScope by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var address by rememberSaveable { mutableStateOf("") }
     var collectorSites by remember { mutableStateOf<List<CollectorSite>>(emptyList()) }
@@ -1294,7 +1312,8 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         type = resourceType
         editingId = existing?.id
         name = existing?.name.orEmpty()
-        address = existing?.address.orEmpty()
+        address = existing?.address?.takeIf { it.isNotBlank() } ?: defaultDriveLoginUrl(resourceType).orEmpty()
+        driveCredentialScope = existing?.id?.toString() ?: "draft_${System.currentTimeMillis()}"
         collectorSites = if (resourceType == "影视资源采集站") {
             existing?.collectorSites?.takeIf { it.isNotEmpty() }
                 ?: listOf(CollectorSite("", existing?.address.orEmpty()))
@@ -1310,6 +1329,9 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
 
     fun closeEditor(returnToPicker: Boolean = editorFromPicker) {
         if (!editorSheetVisible || pendingEditorDestination != null) return
+        if (driveCredentialScope.startsWith("draft_")) {
+            DriveProviders.forEach { DriveCredentialVault.deleteCookie(context, it, driveCredentialScope) }
+        }
         pendingEditorDestination = if (returnToPicker) "source_picker" else "list"
         editorSheetVisible = false
     }
@@ -2064,7 +2086,9 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                 )
                             }
                 val isSimpleSource = type == "直播源"
-                val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV", "夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "迅雷网盘", "123 云盘", "光鸭云盘", "移动云盘")
+                val isDriveSource = type in DriveProviders
+                val defaultLoginUrl = defaultDriveLoginUrl(type)
+                val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV", "影视资源采集站")
                 val addressLabel = when (type) {
                     "直播源" -> "直播源地址"
                     "Emby", "Jellyfin" -> "服务器地址"
@@ -2151,8 +2175,13 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         .noRippleClickable { collectorSites = collectorSites + CollectorSite() }
                                         .padding(vertical = 11.dp)
                                 )
-                            } else {
-                                ConfigInput(addressLabel, address, { address = it }, addressHint, singleLine = false)
+                            } else if (!isDriveSource || defaultLoginUrl == null) {
+                                ConfigInput(
+                                    if (isDriveSource) "网页登录地址" else addressLabel,
+                                    address, { address = it },
+                                    if (isDriveSource) "填写该网盘登录网页地址" else addressHint,
+                                    singleLine = false
+                                )
                             }
                             if (hasCredentials) {
                                 Spacer(Modifier.height(10.dp))
@@ -2174,6 +2203,16 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             }
                         }
                     }
+                    if (isDriveSource) {
+                        item {
+                            DriveAccountLoginCard(
+                                context = context,
+                                provider = type,
+                                credentialScope = driveCredentialScope,
+                                loginUrl = address.trim().takeIf { it.isNotBlank() } ?: defaultLoginUrl
+                            )
+                        }
+                    }
                     if (type == "影视资源采集站") {
                         item {
                             Text(
@@ -2192,7 +2231,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             )
                         }
                     }
-                    item {
+                    if (!isDriveSource) item {
                         Text(
                             "测试连接",
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(FieldSurface)
@@ -2257,10 +2296,19 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                         } else emptyList()
                                         val savedAddress = if (type == "影视资源采集站") {
                                             savedCollectorSites.firstOrNull()?.address.orEmpty()
-                                        } else address.trim()
+                                        } else address.trim().ifBlank { defaultDriveLoginUrl(type).orEmpty() }
                                         if (name.isNotBlank() && savedAddress.isNotBlank()) {
+                                            val savedResourceId = editingId ?: System.currentTimeMillis()
+                                            if (driveCredentialScope.startsWith("draft_")) {
+                                                DriveProviders.forEach { provider ->
+                                                    DriveCredentialVault.moveCookie(
+                                                        context, provider, driveCredentialScope, savedResourceId.toString()
+                                                    )
+                                                }
+                                            }
+                                            driveCredentialScope = savedResourceId.toString()
                                             val item = ManagedResource(
-                                                editingId ?: System.currentTimeMillis(),
+                                                savedResourceId,
                                                 type,
                                                 name.trim(),
                                                 savedAddress,
@@ -2388,6 +2436,9 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                             .background(Color(0xFFE53935))
                             .noRippleClickable {
                                 resources.remove(resource)
+                                DriveProviders.forEach { provider ->
+                                    DriveCredentialVault.deleteCookie(context, provider, resource.id.toString())
+                                }
                                 persist()
                                 pendingDeleteResource = null
                                 Toast.makeText(context, "已删除", Toast.LENGTH_SHORT).show()

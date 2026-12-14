@@ -17,6 +17,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextField
 import androidx.compose.material.TextFieldDefaults
 import androidx.compose.runtime.*
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,7 +115,7 @@ internal fun DriveAccountLoginCard(
                 qrBitmap = makeDriveQr(session.qrContent)
                 qrStatus = "请使用夸克 App 扫描二维码，并在手机上确认登录"
                 var completed = false
-                repeat(150) {
+                for (attempt in 0 until 150) {
                     delay(2_000)
                     val poll = withContext(Dispatchers.IO) { QuarkDriveAuth.pollQrLogin(session) }
                     val ticket = poll.serviceTicket
@@ -133,10 +134,10 @@ internal fun DriveAccountLoginCard(
                         status = "登录成功：$nickname"
                         qrStatus = "登录成功，Cookie 已加密保存"
                         completed = true
-                        return@repeat
+                        break
                     }
                     if (poll.status == 50004001 || poll.status == 0) {
-                        qrStatus = "等待扫码确认…"
+                        qrStatus = "等待扫码确认…（${attempt + 1}/150）"
                     }
                 }
                 if (!completed && qrJob?.isActive != false) {
