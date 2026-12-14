@@ -140,8 +140,12 @@ object QuarkDriveAuth {
             .scheme("https")
             .host("uop.quark.cn")
             .addPathSegments("cas/ajax/getTokenForQrcodeLogin")
-            .addQueryParameter("client_id", "532")
+            .addQueryParameter("pr", "ucpro")
+            .addQueryParameter("fr", "pc")
+            .addQueryParameter("sys", "win32")
+            .addQueryParameter("client_id", "386")
             .addQueryParameter("v", "1.2")
+            .addQueryParameter("uc_param_str", "utprfr")
             .addQueryParameter("request_id", requestId)
             .build()
         val json = executeJson(Request.Builder().url(url).get().build(), "申请夸克二维码失败")
@@ -151,7 +155,7 @@ object QuarkDriveAuth {
         val token = json.optJSONObject("data")?.optJSONObject("members")
             ?.optString("token").orEmpty()
         if (token.isBlank()) error("夸克没有返回二维码令牌")
-        val qrContent = "https://su.quark.cn/4_eMHBJ?token=$token&client_id=532&ssb=weblogin&uc_param_str=&uc_biz_str=S:custom|OPT:SAREA@0|OPT:IMMERSIVE@1|OPT:BACK_BTN_STYLE@0"
+        val qrContent = "https://su.quark.cn/4_eMHBJ?token=$token&client_id=386&sch=pckk@other_ch&sve=3.24.0&ssb=weblogin&uc_param_str=&uc_biz_str=S:custom|OPT:SAREA@0|OPT:IMMERSIVE@1|OPT:BACK_BTN_STYLE@0"
         return QuarkQrSession(token, requestId, qrContent)
     }
 
@@ -160,8 +164,12 @@ object QuarkDriveAuth {
             .scheme("https")
             .host("uop.quark.cn")
             .addPathSegments("cas/ajax/getServiceTicketByQrcodeToken")
-            .addQueryParameter("client_id", "532")
+            .addQueryParameter("pr", "ucpro")
+            .addQueryParameter("fr", "pc")
+            .addQueryParameter("sys", "win32")
+            .addQueryParameter("client_id", "386")
             .addQueryParameter("v", "1.2")
+            .addQueryParameter("uc_param_str", "utprfr")
             .addQueryParameter("token", session.token)
             .addQueryParameter("request_id", session.requestId)
             .build()
@@ -204,8 +212,63 @@ object QuarkDriveAuth {
             if (cookie.isBlank()) {
                 error("夸克没有返回登录 Cookie，请改用 Cookie 或网页登录")
             }
-            return cookie
+            return refreshCookie(cookie)
         }
+    }
+
+    /**
+     * Refresh the PC cloud-drive session immediately after login.
+     * QR exchange may initially set __pus/__kps; this endpoint commonly issues __puus,
+     * which is required by later cloud-drive operations.
+     */
+    fun refreshCookie(cookie: String): String {
+        val clean = cookie.trim()
+        if (clean.isBlank()) error("夸克 Cookie 不能为空")
+        val url = HttpUrl.Builder()
+            .scheme("https")
+            .host("drive-pc.quark.cn")
+            .addPathSegments("1/clouddrive/auth/pc/flush")
+            .addQueryParameter("pr", "ucpro")
+            .addQueryParameter("fr", "pc")
+            .addQueryParameter("sys", "win32")
+            .addQueryParameter("uc_param_str", "")
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Cookie", clean)
+            .header("User-Agent", pcUserAgent)
+            .header("Origin", "https://pan.quark.cn")
+            .header("Referer", "https://pan.quark.cn/")
+            .header("Accept", "application/json, text/plain, */*")
+            .get()
+            .build()
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                val additions = response.headers.values("Set-Cookie")
+                    .mapNotNull { Cookie.parse(url, it) }
+                    .filter {
+                        it.domain.endsWith("quark.cn", ignoreCase = true) &&
+                            it.expiresAt > System.currentTimeMillis()
+                    }
+                    .joinToString("; ") { "${it.name}=${it.value}" }
+                mergeCookieHeaders(clean, additions)
+            }
+        }.getOrDefault(clean)
+    }
+
+    private fun mergeCookieHeaders(vararg headers: String): String {
+        val values = linkedMapOf<String, String>()
+        headers.forEach { header ->
+            header.split(";").forEach { raw ->
+                val part = raw.trim()
+                val separator = part.indexOf('=')
+                if (separator > 0) {
+                    val name = part.substring(0, separator).trim()
+                    if (name.isNotBlank()) values[name] = part
+                }
+            }
+        }
+        return values.values.joinToString("; ")
     }
 
     /** Returns the account nickname when the supplied Cookie is accepted by Quark. */
@@ -253,6 +316,9 @@ object QuarkDriveAuth {
             runCatching { JSONObject(text) }.getOrElse { error("$fallback：服务器返回内容无法识别") }
         }
     }
+
+    private val pcUserAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/132.0.0.0 Safari/537.36"
 
     private val userAgent =
         "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Mobile Safari/537.36"
