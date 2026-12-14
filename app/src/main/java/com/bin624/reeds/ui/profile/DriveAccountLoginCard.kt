@@ -49,7 +49,6 @@ internal fun DriveAccountLoginCard(
     val muted = Color(0xFF96919D)
     val isQuark = provider == "夸克网盘"
     val scope = rememberCoroutineScope()
-    val providerKey = remember(provider) { DriveCredentialVault.providerKey(provider) }
     var mode by remember(provider, credentialScope) { mutableStateOf("Cookie 登录") }
     var cookieInput by remember(provider, credentialScope) { mutableStateOf("") }
     var saved by remember(provider, credentialScope) {
@@ -281,7 +280,7 @@ internal fun DriveAccountLoginCard(
                     DriveWebLoginPane(url, webViewKey, onWebView = { webView = it })
                     DriveReadCookieButton(
                         enabled = url != null,
-                        onClick = { readWebCookie(url, provider, credentialScope, context, scope, onResult = { saved = true; status = it }) },
+                        onClick = { readWebCookie(url, provider, credentialScope, context, scope, onResult = { ok, message -> if (ok) saved = true; status = message }) },
                         label = "读取网页登录 Cookie"
                     )
                 }
@@ -369,7 +368,7 @@ private fun readWebCookie(
     credentialScope: String,
     context: Context,
     scope: kotlinx.coroutines.CoroutineScope,
-    onResult: (String) -> Unit
+    onResult: (Boolean, String) -> Unit
 ) {
     if (url.isNullOrBlank()) return
     CookieManager.getInstance().flush()
@@ -393,7 +392,7 @@ private fun readWebCookie(
         .distinctBy { it.substringBefore("=").trim() }
         .joinToString("; ")
     if (cookie.isBlank()) {
-        onResult("没有读取到 Cookie，请先在网页中完成登录")
+        onResult(false, "没有读取到 Cookie，请先在网页中完成登录")
         return
     }
     scope.launch {
@@ -406,9 +405,9 @@ private fun readWebCookie(
             withContext(Dispatchers.IO) {
                 DriveCredentialVault.saveCookie(context.applicationContext, provider, credentialScope, cookie)
             }
-            onResult(if (provider == "夸克网盘") "登录成功：$result" else result)
+            onResult(true, if (provider == "夸克网盘") "登录成功：$result" else result)
         } catch (problem: Throwable) {
-            onResult(problem.message ?: "Cookie 读取或验证失败")
+            onResult(false, problem.message ?: "Cookie 读取或验证失败")
         }
     }
 }
