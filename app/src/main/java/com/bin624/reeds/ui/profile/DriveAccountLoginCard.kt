@@ -294,7 +294,7 @@ internal fun DriveAccountLoginCard(
                     DriveWebLoginPane(url, webViewKey, onWebView = { webView = it })
                     DriveReadCookieButton(
                         enabled = true,
-                        onClick = { readWebCookie(url, provider, credentialScope, context, scope, onResult = { saved = true; status = it }) },
+                        onClick = { readWebCookie(url, provider, credentialScope, context, scope, onResult = { ok, message -> if (ok) saved = true; status = message }) },
                         label = "已登录，读取 Cookie"
                     )
                 }

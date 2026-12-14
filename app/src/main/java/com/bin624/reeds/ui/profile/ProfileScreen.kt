@@ -2088,7 +2088,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                 val isSimpleSource = type == "直播源"
                 val isDriveSource = type in DriveProviders
                 val defaultLoginUrl = defaultDriveLoginUrl(type)
-                val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV", "影视资源采集站")
+                val hasCredentials = type in listOf("Emby", "Jellyfin", "Alist", "WebDAV")
                 val addressLabel = when (type) {
                     "直播源" -> "直播源地址"
                     "Emby", "Jellyfin" -> "服务器地址"
