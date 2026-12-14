@@ -118,7 +118,7 @@ internal fun DriveAccountLoginCard(
                             return@launch
                         }
                         qrStatus = when (poll.status) {
-                            50004001, 0 -> "等待扫码确认…（\${attempt + 1}/150）"
+                            50004001, 0 -> "等待扫码确认…（${attempt + 1}/150）"
                             else -> "正在确认夸克登录状态…"
                         }
                     }
@@ -485,7 +485,7 @@ private fun readWebCookie(
                 withContext(Dispatchers.IO) {
                     DriveCredentialVault.saveCookie(context.applicationContext, provider, credentialScope, prepared.first)
                 }
-                "登录成功：\${prepared.second}"
+                "登录成功：${prepared.second}"
             } else {
                 if (cookie.length < 20) error("Cookie 内容过短，请重新登录后读取")
                 withContext(Dispatchers.IO) {
