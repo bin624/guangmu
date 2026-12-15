@@ -46,7 +46,7 @@ internal fun DriveMediaFolderPicker(
     provider: String,
     credentialScope: String
 ) {
-    val supported = provider in setOf("夸克网盘", "百度网盘", "115 网盘")
+    val supported = provider in setOf("夸克网盘", "百度网盘", "UC 网盘", "115 网盘")
     val rootId = if (provider == "百度网盘") "/" else "0"
     val scope = rememberCoroutineScope()
     var selectedFolder by remember(provider, credentialScope) {

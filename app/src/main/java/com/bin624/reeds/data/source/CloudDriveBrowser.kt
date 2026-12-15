@@ -95,6 +95,11 @@ object CloudDriveFolderApi {
             DriveCredentialVault.readCookie(context, provider, credentialScope)
                 ?: error("百度网盘尚未登录，请先完成网页登录并读取 Cookie"),
             folderId
+        ),
+        "UC 网盘" -> listUc(
+            DriveCredentialVault.readCookie(context, provider, credentialScope)
+                ?: error("UC 网盘尚未登录，请先完成网页登录并读取 Cookie"),
+            folderId
         )
         "115 网盘" -> Drive115Auth.listFolder(context, folderId).map { file ->
             CloudDriveItem(
@@ -137,6 +142,58 @@ object CloudDriveFolderApi {
         val status = json.optInt("status", 2000000)
         if (code != 0 && status != 2000000) {
             error(json.optString("message").ifBlank { "夸克网盘登录状态失效（$code）" })
+        }
+        val rows = json.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
+        return buildList {
+            for (index in 0 until rows.length()) {
+                val item = rows.optJSONObject(index) ?: continue
+                val name = item.optString("file_name")
+                val id = item.optString("fid")
+                if (name.isBlank() || id.isBlank()) continue
+                val isDirectory = item.optInt("dir", if (item.optBoolean("dir")) 1 else 0) == 1 ||
+                    item.optInt("file_type", -1) == 0
+                add(
+                    CloudDriveItem(
+                        id = id,
+                        name = name,
+                        parentId = item.optString("pdir_fid", parentId),
+                        isDirectory = isDirectory,
+                        size = item.optLong("size", 0L)
+                    )
+                )
+            }
+        }.sortedWith(compareByDescending<CloudDriveItem> { it.isDirectory }.thenBy { it.name.lowercase() })
+    }
+
+    private fun listUc(cookie: String, parentId: String): List<CloudDriveItem> {
+        val url = HttpUrl.Builder()
+            .scheme("https")
+            .host("pc-api.uc.cn")
+            .addPathSegments("1/clouddrive/file/sort")
+            .addQueryParameter("pr", "UCBrowser")
+            .addQueryParameter("fr", "pc")
+            .addQueryParameter("uc_param_str", "")
+            .addQueryParameter("pdir_fid", parentId.ifBlank { "0" })
+            .addQueryParameter("_page", "1")
+            .addQueryParameter("_size", "100")
+            .addQueryParameter("_fetch_total", "1")
+            .addQueryParameter("_fetch_sub_dirs", "0")
+            .addQueryParameter("_sort", "file_type:asc,updated_at:desc")
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Cookie", cookie)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/132.0.0.0 Safari/537.36")
+            .header("Origin", "https://drive.uc.cn")
+            .header("Referer", "https://drive.uc.cn/")
+            .header("Accept", "application/json, text/plain, */*")
+            .get()
+            .build()
+        val json = executeJson(request, "UC 网盘目录读取失败")
+        val code = json.optInt("code", 0)
+        val status = json.optInt("status", 2000000)
+        if (code != 0 && status != 2000000) {
+            error(json.optString("message").ifBlank { "UC 网盘登录状态失效（$code）" })
         }
         val rows = json.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
         return buildList {
