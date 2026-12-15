@@ -95,7 +95,7 @@ object CloudDriveFolderApi {
             DriveCredentialVault.readCookie(context, provider, credentialScope)
                 ?: error("百度网盘尚未登录，请先完成网页登录并读取 Cookie"),
             folderId
-        ),
+        )
         "UC 网盘" -> listUc(
             DriveCredentialVault.readCookie(context, provider, credentialScope)
                 ?: error("UC 网盘尚未登录，请先完成网页登录并读取 Cookie"),
