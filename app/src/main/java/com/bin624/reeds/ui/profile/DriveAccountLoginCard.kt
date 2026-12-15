@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.bin624.reeds.data.source.DriveCredentialVault
 import com.bin624.reeds.data.source.QuarkDriveAuth
 import com.google.zxing.BarcodeFormat
@@ -71,7 +73,7 @@ internal fun DriveAccountLoginCard(
     var qrStatus by remember(provider, credentialScope) { mutableStateOf("正在准备二维码…") }
     var qrJob by remember { mutableStateOf<Job?>(null) }
     var webViewKey by remember(provider, credentialScope) { mutableIntStateOf(0) }
-    var showWebLogin by remember(provider, credentialScope) { mutableStateOf(!isQuark) }
+    var showWebLogin by remember(provider, credentialScope) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
 
     fun startQuarkQrLogin() {
@@ -347,43 +349,96 @@ internal fun DriveAccountLoginCard(
                 Text(qrStatus, color = ink, fontSize = 11.sp, textAlign = TextAlign.Center)
                 Text("长按二维码可保存图片 · 过期自动刷新", color = muted, fontSize = 10.sp)
                 Text(
-                    "扫不了码？改用网页登录",
-                    Modifier.clickable { showWebLogin = !showWebLogin }.padding(vertical = 5.dp),
+                    "扫不了码？打开网页登录页面",
+                    Modifier.clickable { showWebLogin = true }.padding(vertical = 5.dp),
                     color = Color(0xFF6F628D), fontSize = 12.sp, fontWeight = FontWeight.Medium
                 )
             } else {
                 Text(
-                    "当前网盘没有统一的 App 扫码接口，下面加载官方网页；页面提供二维码时可直接扫码，登录后读取 Cookie。",
+                    "该网盘通过独立网页完成登录，页面提供二维码时可直接扫码。",
                     color = muted, fontSize = 10.sp, lineHeight = 15.sp
                 )
-            }
-
-            if (showWebLogin && url != null) {
-                DriveWebLoginPane(url, webViewKey)
-                DriveReadCookieButton(
-                    enabled = true,
-                    onClick = {
-                        readWebCookie(url, provider, credentialScope, context, scope) { ok, message ->
-                            if (ok) saved = true
-                            status = message
-                        }
-                    },
-                    label = "已登录，读取 Cookie"
+                Text(
+                    "打开网页登录页面",
+                    Modifier.clickable { showWebLogin = true }.padding(vertical = 7.dp),
+                    color = Color(0xFF6F628D), fontSize = 12.sp, fontWeight = FontWeight.Medium
                 )
             }
+        }
+
+        if (saved) {
+            DriveMediaFolderPicker(
+                context = context,
+                provider = provider,
+                credentialScope = credentialScope
+            )
         }
 
         if (status.isNotBlank()) {
             Text(status, color = muted, fontSize = 10.sp, lineHeight = 15.sp)
         }
+
+        if (showWebLogin && url != null) {
+            Dialog(
+                onDismissRequest = { showWebLogin = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Column(Modifier.fillMaxSize().background(Color.White)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 26.dp, start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "返回",
+                            Modifier.clickable { showWebLogin = false }.padding(8.dp),
+                            color = ink, fontSize = 14.sp
+                        )
+                        Text(
+                            "网盘网页登录",
+                            Modifier.weight(1f),
+                            color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            "刷新",
+                            Modifier.clickable { webViewKey++ }.padding(8.dp),
+                            color = accent, fontSize = 13.sp
+                        )
+                    }
+                    DriveWebLoginPane(url, webViewKey, Modifier.weight(1f))
+                    Column(
+                        Modifier.fillMaxWidth().background(Color.White).padding(15.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "在此页面完成账号登录后，点击下方按钮读取登录 Cookie。",
+                            color = muted, fontSize = 11.sp, lineHeight = 16.sp
+                        )
+                        DriveReadCookieButton(
+                            enabled = true,
+                            onClick = {
+                                readWebCookie(url, provider, credentialScope, context, scope) { ok, message ->
+                                    if (ok) {
+                                        saved = true
+                                        showWebLogin = false
+                                    }
+                                    status = message
+                                }
+                            },
+                            label = "登录完成，读取并保存 Cookie"
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun DriveWebLoginPane(url: String, reloadKey: Int) {
+private fun DriveWebLoginPane(url: String, reloadKey: Int, modifier: Modifier = Modifier) {
     key(reloadKey) {
         AndroidView(
-            modifier = Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(12.dp)),
+            modifier = modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)),
             factory = { viewContext ->
                 WebView(viewContext).apply {
                     settings.javaScriptEnabled = true

@@ -37,7 +37,8 @@ data class Drive115File(
     val name: String,
     val pickCode: String,
     val parentId: String,
-    val extension: String
+    val extension: String,
+    val isDirectory: Boolean = false
 )
 
 object Drive115Auth {
@@ -200,6 +201,66 @@ object Drive115Auth {
                         pickCode = item.optString("pick_code"),
                         parentId = item.optString("parent_id").ifBlank { item.optString("pid") },
                         extension = item.optString("ico").ifBlank { name.substringAfterLast('.', "") }
+                    )
+                )
+            }
+        }
+    }
+
+    /**
+     * Lists the direct children of a folder through the 115 Open Platform API.
+     * Folder IDs use the provider's cid/fid values; "0" is the drive root.
+     */
+    fun listFolder(context: Context, folderId: String = "0", limit: Int = 200): List<Drive115File> {
+        val accessToken = refresh(context)
+        val url = okhttp3.HttpUrl.Builder()
+            .scheme("https")
+            .host("proapi.115.com")
+            .addPathSegments("open/ufile/files")
+            .addQueryParameter("cid", folderId.ifBlank { "0" })
+            .addQueryParameter("limit", limit.coerceIn(1, 500).toString())
+            .addQueryParameter("offset", "0")
+            .addQueryParameter("stdir", "1")
+            .addQueryParameter("show_dir", "1")
+            .addQueryParameter("custom_order", "2")
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $accessToken")
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        val json = client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) error("115 网盘目录读取失败（HTTP ${response.code}）")
+            JSONObject(text)
+        }
+        if (json.has("code") && json.optInt("code", 0) != 0) {
+            error(json.optString("message").ifBlank { "115 网盘目录接口返回错误" })
+        }
+        val dataObject = json.optJSONObject("data")
+        val rows = json.optJSONArray("data")
+            ?: dataObject?.optJSONArray("data")
+            ?: dataObject?.optJSONArray("list")
+            ?: return emptyList()
+        return buildList {
+            for (i in 0 until rows.length()) {
+                val item = rows.optJSONObject(i) ?: continue
+                val name = item.optString("fn")
+                    .ifBlank { item.optString("file_name") }
+                    .ifBlank { item.optString("n") }
+                if (name.isBlank()) continue
+                val category = item.optString("fc")
+                val isDirectory = category == "0" || item.optInt("is_dir", 0) == 1 ||
+                    item.optInt("isdir", 0) == 1 || item.optInt("dir", 0) == 1
+                add(
+                    Drive115File(
+                        fileId = item.optString("fid").ifBlank { item.optString("file_id") },
+                        name = name,
+                        pickCode = item.optString("pc").ifBlank { item.optString("pick_code") },
+                        parentId = item.optString("pid").ifBlank { item.optString("parent_id") },
+                        extension = item.optString("ico").ifBlank { name.substringAfterLast('.', "") },
+                        isDirectory = isDirectory
                     )
                 )
             }

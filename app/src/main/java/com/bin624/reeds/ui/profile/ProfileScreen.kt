@@ -112,6 +112,7 @@ import com.bin624.reeds.data.source.SubscriptionSite
 import com.bin624.reeds.data.source.ResourceTestReport
 import com.bin624.reeds.data.source.Drive115Auth
 import com.bin624.reeds.data.source.DriveCredentialVault
+import com.bin624.reeds.data.source.DriveMediaFolderVault
 import com.bin624.reeds.data.source.DriveProviderDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1331,6 +1332,7 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
         if (!editorSheetVisible || pendingEditorDestination != null) return
         if (driveCredentialScope.startsWith("draft_")) {
             DriveProviders.forEach { DriveCredentialVault.deleteCookie(context, it, driveCredentialScope) }
+            DriveProviders.forEach { DriveMediaFolderVault.deleteSelection(context, it, driveCredentialScope) }
         }
         pendingEditorDestination = if (returnToPicker) "source_picker" else "list"
         editorSheetVisible = false
@@ -2302,6 +2304,9 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                                             if (driveCredentialScope.startsWith("draft_")) {
                                                 DriveProviders.forEach { provider ->
                                                     DriveCredentialVault.moveCookie(
+                                                        context, provider, driveCredentialScope, savedResourceId.toString()
+                                                    )
+                                                    DriveMediaFolderVault.moveSelection(
                                                         context, provider, driveCredentialScope, savedResourceId.toString()
                                                     )
                                                 }
