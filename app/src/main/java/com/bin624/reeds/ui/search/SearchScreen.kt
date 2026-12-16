@@ -234,7 +234,7 @@ fun SearchScreen(
             searched = false
             loading = false
             failedSources = 0
-            error = "无订阅源，请添加订阅源"
+            error = "没有可搜索的媒体源；请先添加订阅源，或为已登录网盘选择影视文件夹"
             return@LaunchedEffect
         }
 
@@ -403,7 +403,7 @@ fun SearchScreen(
                 }
                 when {
                     error.isNotBlank() -> SearchEmptyState(error)
-                    loading && results.isEmpty() -> SearchEmptyState("已完成 $completedSources/$totalSources 个采集站，正在继续搜索…")
+                    loading && results.isEmpty() -> SearchEmptyState("已完成 $completedSources/$totalSources 个媒体源，正在继续搜索…")
                     !searched && query.isBlank() -> SearchDiscoveryPanel(
                         history = searchHistory,
                         hotSearches = hotSearches,
@@ -442,7 +442,7 @@ fun SearchScreen(
                         }
                         if (loading) item {
                             Text(
-                                "已返回结果，正在继续搜索：$completedSources/$totalSources 个采集站完成",
+                                "已返回结果，正在继续搜索：$completedSources/$totalSources 个媒体源完成",
                                 Modifier.fillMaxWidth().padding(8.dp),
                                 color = SearchMuted,
                                 fontSize = 10.sp
@@ -450,7 +450,7 @@ fun SearchScreen(
                         }
                         if (!loading && failedSources > 0) item {
                             Text(
-                                "$failedSources 个采集站请求失败或超时",
+                                "$failedSources 个媒体源请求失败或超时",
                                 Modifier.fillMaxWidth().padding(8.dp),
                                 color = SearchMuted,
                                 fontSize = 10.sp

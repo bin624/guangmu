@@ -1,6 +1,7 @@
 package com.bin624.reeds.data.source
 
 import android.content.Context
+import android.util.Base64
 import android.util.Xml
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -99,6 +100,22 @@ data class ResourceTestReport(
     val playbackLineCount: Int = 0,
     val playbackEpisodeCount: Int = 0,
     val sampleUrl: String = ""
+)
+
+private data class ConfiguredDriveMediaSource(
+    val provider: String,
+    val scope: String,
+    val resourceName: String,
+    val root: DriveFolderSelection
+)
+
+private data class DrivePlaybackDescriptor(
+    val provider: String,
+    val scope: String,
+    val resourceName: String,
+    val siteName: String,
+    val title: String,
+    val files: List<CloudDriveItem>
 )
 
 object SubscriptionSourceRepository {
@@ -386,27 +403,28 @@ object SubscriptionSourceRepository {
         context: Context,
         title: String,
         year: String,
-        preferredSiteName: String = ""
+        preferredSiteName: String = "",
+        preferredDriveVodId: String = ""
     ): Flow<SubscriptionPlaybackUpdate> = channelFlow {
         val appContext = context.applicationContext
         val prefs = appContext.getSharedPreferences("guangmu_resource_configs", Context.MODE_PRIVATE)
         val raw = prefs.getString("items", "[]").orEmpty()
+        val driveDescriptor = decodeDrivePlaybackDescriptor(preferredDriveVodId)
         send(SubscriptionPlaybackUpdate(emptyList(), emptyList(), 0, 0, 0, false))
-        val config = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
-        val resourceNames = (0 until config.length()).mapNotNull { config.optJSONObject(it) }
-            .filter { it.optBoolean("enabled", true) }
-            .filter { it.optString("type") in listOf("订阅源", "TVBox订阅源", "影视资源采集站") }
-            .map { it.optString("name").ifBlank { "未命名资源" } }.distinct()
         if (title.isBlank()) {
             send(SubscriptionPlaybackUpdate(emptyList(), emptyList(), 0, 0, 0, true))
             return@channelFlow
         }
-        val sites = withTimeoutOrNull(15_000L) { readConfiguredSites(raw) }
-        if (sites == null) {
-            send(SubscriptionPlaybackUpdate(emptyList(), emptyList(), 0, resourceNames.size, resourceNames.size, true,
-                listOf("订阅配置读取超时，请检查订阅地址或网络")))
-            return@channelFlow
-        }
+
+        val config = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+        val configuredNames = (0 until config.length()).mapNotNull { config.optJSONObject(it) }
+            .filter { it.optBoolean("enabled", true) }
+            .filter { it.optString("type") in listOf("订阅源", "TVBox订阅源", "影视资源采集站") }
+            .map { it.optString("name").ifBlank { "未命名资源" } }
+        val driveSources = loadConfiguredDriveMediaSources(appContext, raw)
+        val resourceNames = (configuredNames + driveSources.map { it.resourceName }).distinct()
+
+        val sites = withTimeoutOrNull(15_000L) { readConfiguredSites(raw) }.orEmpty()
         val apiSites = sites.filter {
             !it.isDriveConfigurationNode() && it.type in 0..1 && it.api.startsWith("http", true) && it.searchable
         }
@@ -419,16 +437,18 @@ object SubscriptionSourceRepository {
                 { if (it.first.name.equals(preferredSiteName, true)) 0 else 1 },
                 { if (it.first.quickSearch) 0 else 1 }
             )).take(40)
-        // Allow more independent providers to race while still limiting each host.
+        val total = searchable.size + if (driveDescriptor != null) 1 else 0
         val globalLimit = Semaphore(16)
         val hostLimits = ConcurrentHashMap<String, Semaphore>()
         val allLines = java.util.Collections.synchronizedList(mutableListOf<SourcePlaybackLine>())
         val diagnostics = java.util.Collections.synchronizedList(mutableListOf<String>())
         val completed = AtomicInteger(0)
         val failed = AtomicInteger(0)
-        send(SubscriptionPlaybackUpdate(sites, emptyList(), 0, searchable.size, 0, searchable.isEmpty(),
-            if (searchable.isEmpty()) listOf("没有找到已启用且支持搜索的影视节点") else emptyList()))
-        if (searchable.isEmpty()) return@channelFlow
+        if (sites.isEmpty() && configuredNames.isNotEmpty()) diagnostics.add("订阅配置暂时无法读取，仍会尝试当前网盘文件")
+        send(SubscriptionPlaybackUpdate(
+            sites, emptyList(), 0, total, 0, total == 0,
+            if (total == 0) listOf("没有找到已启用且支持搜索的影视节点或当前网盘文件") else diagnostics.toList()
+        ))
 
         coroutineScope {
             searchable.forEach { (site, useSpider) ->
@@ -460,13 +480,69 @@ object SubscriptionSourceRepository {
                         synchronized(allLines) { allLines.addAll(result) }
                     }
                     val done = completed.incrementAndGet()
-                    val snapshot = synchronized(allLines) { allLines.toList() }
                     send(SubscriptionPlaybackUpdate(
-                        sites, snapshot, done, searchable.size, failed.get(), done >= searchable.size,
-                        synchronized(diagnostics) { diagnostics.toList().take(12) }
+                        sites, synchronized(allLines) { allLines.toList() }, done, total, failed.get(),
+                        done >= total, synchronized(diagnostics) { diagnostics.toList().take(12) }
                     ))
                 }
             }
+        }
+
+        if (driveDescriptor != null) {
+            val resolved = mutableListOf<SourceEpisode>()
+            val fileFailures = java.util.Collections.synchronizedList(mutableListOf<String>())
+            val files = driveDescriptor.files.take(80)
+            val outcomes = withTimeoutOrNull(35_000L) {
+                coroutineScope {
+                    files.map { file ->
+                        async(Dispatchers.IO) {
+                            runCatching {
+                                withTimeoutOrNull(22_000L) {
+                                    CloudDriveFolderApi.directDownloadUrl(
+                                        appContext, driveDescriptor.provider, driveDescriptor.scope, file
+                                    )
+                                } ?: error("获取播放地址超时")
+                            }.onFailure { fileFailures.add(file.name + "：" + (it.message ?: "获取失败")) }
+                                .getOrNull()?.let { url ->
+                                    SourceEpisode(
+                                        DriveMediaNameParser.episodeNumber(file.name)?.let { "第 " + it + " 集" }
+                                            ?: file.name.substringBeforeLast('.', file.name),
+                                        url
+                                    )
+                                }
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+            }.orEmpty()
+            resolved.addAll(outcomes)
+            if (resolved.isNotEmpty()) {
+                allLines.add(SourcePlaybackLine(
+                    driveDescriptor.siteName,
+                    resolved,
+                    CloudDriveFolderApi.playbackHeaders(appContext, driveDescriptor.provider, driveDescriptor.scope)
+                ))
+            } else {
+                failed.incrementAndGet()
+            }
+            if (fileFailures.isNotEmpty()) {
+                diagnostics.addAll(fileFailures.take(4))
+            }
+            if (files.size < driveDescriptor.files.size) diagnostics.add("网盘选集较多，本次最多加载前 80 个视频")
+            if (resolved.isEmpty() && fileFailures.isEmpty()) diagnostics.add("未能从网盘获取可播放的直链")
+            val done = completed.incrementAndGet()
+            send(SubscriptionPlaybackUpdate(
+                sites, synchronized(allLines) { allLines.toList() }, done, total, failed.get(),
+                done >= total, synchronized(diagnostics) { diagnostics.toList().take(12) }
+            ))
+        }
+
+        if (total == 0) {
+            send(SubscriptionPlaybackUpdate(sites, emptyList(), 0, 0, 0, true, diagnostics.toList()))
+        } else if (completed.get() >= total) {
+            send(SubscriptionPlaybackUpdate(
+                sites, synchronized(allLines) { allLines.toList() }, completed.get(), total,
+                failed.get(), true, synchronized(diagnostics) { diagnostics.toList().take(12) }
+            ))
         }
     }
 
@@ -479,38 +555,39 @@ object SubscriptionSourceRepository {
         val prefs = appContext.getSharedPreferences("guangmu_resource_configs", Context.MODE_PRIVATE)
         val raw = prefs.getString("items", "[]").orEmpty()
         val configArray = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
-        val sourceNames = (0 until configArray.length()).mapNotNull { configArray.optJSONObject(it) }
+        val baseNames = (0 until configArray.length()).mapNotNull { configArray.optJSONObject(it) }
             .filter { it.optBoolean("enabled", true) }
             .filter {
                 val type = it.optString("type")
                 type == "订阅源" || type == "TVBox订阅源" || type == "影视资源采集站"
             }
             .map { it.optString("name").ifBlank { "未命名资源" } }
-            .distinct()
+        val driveSources = loadConfiguredDriveMediaSources(appContext, raw)
+        val sourceNames = (baseNames + driveSources.map { it.resourceName }).distinct()
 
         if (keyword.isBlank()) {
             send(SubscriptionMediaSearchUpdate(sourceNames, emptyList(), 0, 0, 0, true))
             return@channelFlow
         }
 
-        val sites = withTimeoutOrNull(12_000L) { readConfiguredSites(raw) }
-        if (sites == null) {
-            send(SubscriptionMediaSearchUpdate(sourceNames, emptyList(), 0, 0, sourceNames.size, true))
-            return@channelFlow
-        }
+        val sites = withTimeoutOrNull(12_000L) { readConfiguredSites(raw) }.orEmpty()
         val candidates = sites.filter { site ->
             (selectedResource.isNullOrBlank() || site.resourceName == selectedResource) &&
                 !site.isDriveConfigurationNode() && site.searchable &&
                 ((site.type in 0..1 && site.api.startsWith("http", true)) ||
                     (site.type == 3 && site.api.startsWith("csp_", true) && site.jar.isNotBlank()))
         }
+        val selectedDrives = driveSources.filter {
+            selectedResource.isNullOrBlank() || it.resourceName == selectedResource
+        }
+        val total = candidates.size + selectedDrives.size
         val quickSites = candidates.filter { it.quickSearch }
         val remainingSites = candidates.filterNot { it.quickSearch }
         val globalLimit = Semaphore(12)
         val hostLimits = ConcurrentHashMap<String, Semaphore>()
         val completed = AtomicInteger(0)
         val failed = AtomicInteger(0)
-        send(SubscriptionMediaSearchUpdate(sourceNames, emptyList(), 0, candidates.size, 0, false))
+        send(SubscriptionMediaSearchUpdate(sourceNames, emptyList(), 0, total, 0, total == 0))
 
         suspend fun runBatch(batch: List<SubscriptionSite>) = coroutineScope {
             batch.map { site ->
@@ -563,14 +640,48 @@ object SubscriptionSourceRepository {
                     }
 
                     val done = completed.incrementAndGet()
-                    send(SubscriptionMediaSearchUpdate(sourceNames, found, done, candidates.size, failed.get(), false))
+                    send(SubscriptionMediaSearchUpdate(sourceNames, found, done, total, failed.get(), false))
                 }
             }.joinAll()
         }
 
         runBatch(quickSites)
         runBatch(remainingSites)
-        send(SubscriptionMediaSearchUpdate(sourceNames, emptyList(), completed.get(), candidates.size, failed.get(), true))
+
+        coroutineScope {
+            selectedDrives.map { drive ->
+                launch(Dispatchers.IO) {
+                    val found = try {
+                        withTimeoutOrNull(30_000L) {
+                            CloudDriveFolderApi.scanMediaFolder(
+                                appContext, drive.provider, drive.scope, drive.root, keyword
+                            ).map { entry ->
+                                SubscriptionMediaResult(
+                                    resourceName = drive.resourceName,
+                                    siteName = drive.provider,
+                                    title = entry.title,
+                                    year = "",
+                                    poster = null,
+                                    remarks = "网盘 · " + entry.files.size + " 个视频",
+                                    vodId = encodeDriveVodId(drive, entry),
+                                    mediaType = entry.mediaType
+                                )
+                            }
+                        } ?: error("网盘目录扫描超时")
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Throwable) {
+                        failed.incrementAndGet()
+                        emptyList()
+                    }
+                    val done = completed.incrementAndGet()
+                    send(SubscriptionMediaSearchUpdate(sourceNames, found, done, total, failed.get(), false))
+                }
+            }.joinAll()
+        }
+        send(SubscriptionMediaSearchUpdate(
+            sourceNames, emptyList(), completed.get(), total, failed.get(), true
+        ))
     }
 
     suspend fun searchCatalog(
@@ -580,11 +691,12 @@ object SubscriptionSourceRepository {
     ): SubscriptionMediaSearch = withContext(Dispatchers.IO) {
         val prefs = context.applicationContext.getSharedPreferences("guangmu_resource_configs", Context.MODE_PRIVATE)
         val array = runCatching { JSONArray(prefs.getString("items", "[]").orEmpty()) }.getOrDefault(JSONArray())
-        val sourceNames = (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+        val driveSources = loadConfiguredDriveMediaSources(context.applicationContext, prefs.getString("items", "[]").orEmpty())
+        val sourceNames = ((0 until array.length()).mapNotNull { array.optJSONObject(it) }
             .filter { it.optBoolean("enabled", true) }
             .filter { it.optString("type") == "订阅源" || it.optString("type") == "TVBox订阅源" || it.optString("type") == "影视资源采集站" }
             .map { it.optString("name").ifBlank { "未命名资源" } }
-            .distinct()
+            .toList() + driveSources.map { it.resourceName }).distinct()
         if (keyword.isBlank()) return@withContext SubscriptionMediaSearch(sourceNames, emptyList(), 0)
         val sites = withTimeoutOrNull(12_000L) { readConfiguredSites(prefs.getString("items", "[]").orEmpty()) }
             ?: return@withContext SubscriptionMediaSearch(sourceNames, emptyList(), sourceNames.size)
@@ -642,6 +754,93 @@ object SubscriptionSourceRepository {
             outcomes.count { it.isEmpty() }
         SubscriptionMediaSearch(sourceNames, results, failed)
     }
+
+    private fun loadConfiguredDriveMediaSources(context: Context, raw: String): List<ConfiguredDriveMediaSource> {
+        val supported = setOf("夸克网盘", "百度网盘", "UC 网盘", "115 网盘")
+        val array = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            if (!item.optBoolean("enabled", true)) return@mapNotNull null
+            val provider = item.optString("type").trim()
+            if (provider !in supported) return@mapNotNull null
+            val scope = item.optLong("id").takeIf { it > 0L }?.toString() ?: return@mapNotNull null
+            val hasCredential = if (provider == "115 网盘") {
+                Drive115Auth.hasValidSession(context)
+            } else {
+                DriveCredentialVault.hasCookie(context, provider, scope)
+            }
+            if (!hasCredential) return@mapNotNull null
+            val root = DriveMediaFolderVault.read(context, provider, scope)
+                ?.takeIf { it.folderId.isNotBlank() } ?: return@mapNotNull null
+            ConfiguredDriveMediaSource(
+                provider = provider,
+                scope = scope,
+                resourceName = item.optString("name").trim().ifBlank { provider },
+                root = root
+            )
+        }.distinctBy { it.provider + "|" + it.scope }
+    }
+
+    private fun encodeDriveVodId(source: ConfiguredDriveMediaSource, entry: DriveCatalogEntry): String {
+        val files = JSONArray().apply {
+            entry.files.forEach { file ->
+                put(JSONObject().apply {
+                    put("id", file.id)
+                    put("name", file.name)
+                    put("parentId", file.parentId)
+                    put("size", file.size)
+                    put("path", file.path)
+                    put("pickCode", file.pickCode)
+                })
+            }
+        }
+        val json = JSONObject().apply {
+            put("provider", source.provider)
+            put("scope", source.scope)
+            put("resourceName", source.resourceName)
+            put("siteName", source.provider)
+            put("title", entry.title)
+            put("files", files)
+        }
+        val encoded = Base64.encodeToString(
+            json.toString().toByteArray(Charsets.UTF_8),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+        )
+        return "drive:" + encoded
+    }
+
+    private fun decodeDrivePlaybackDescriptor(raw: String): DrivePlaybackDescriptor? = runCatching {
+        if (!raw.startsWith("drive:")) return null
+        val decoded = Base64.decode(raw.removePrefix("drive:"), Base64.URL_SAFE or Base64.NO_WRAP)
+        val json = JSONObject(String(decoded, Charsets.UTF_8))
+        val provider = json.optString("provider")
+        val scope = json.optString("scope")
+        val rows = json.optJSONArray("files") ?: JSONArray()
+        val files = (0 until rows.length()).mapNotNull { index ->
+            val item = rows.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optString("id")
+            val name = item.optString("name")
+            if (id.isBlank() || name.isBlank()) return@mapNotNull null
+            CloudDriveItem(
+                id = id,
+                name = name,
+                parentId = item.optString("parentId"),
+                isDirectory = false,
+                size = item.optLong("size"),
+                path = item.optString("path"),
+                pickCode = item.optString("pickCode")
+            )
+        }
+        if (provider.isBlank() || scope.isBlank() || files.isEmpty()) return null
+        DrivePlaybackDescriptor(
+            provider = provider,
+            scope = scope,
+            resourceName = json.optString("resourceName"),
+            siteName = json.optString("siteName").ifBlank { provider },
+            title = json.optString("title"),
+            files = files
+        )
+    }.getOrNull()
 
     private fun SubscriptionSite.isDriveConfigurationNode(): Boolean {
         val signature = "$name $api $key $ext"

@@ -1,9 +1,13 @@
 package com.bin624.reeds.data.source
 
 import android.content.Context
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -13,7 +17,15 @@ data class CloudDriveItem(
     val parentId: String,
     val isDirectory: Boolean,
     val size: Long = 0L,
-    val path: String = ""
+    val path: String = "",
+    val pickCode: String = ""
+)
+
+data class DriveCatalogEntry(
+    val title: String,
+    val folderPath: String,
+    val files: List<CloudDriveItem>,
+    val mediaType: String
 )
 
 data class DriveFolderSelection(
@@ -107,11 +119,185 @@ object CloudDriveFolderApi {
                 name = file.name,
                 parentId = file.parentId,
                 isDirectory = file.isDirectory,
-                path = file.name
+                path = file.name,
+                pickCode = file.pickCode
             )
         }
         else -> error("当前版本已保留该网盘登录凭证，但暂未接入 ${provider} 的真实目录接口。")
     }
+
+    fun scanMediaFolder(
+        context: Context,
+        provider: String,
+        credentialScope: String,
+        root: DriveFolderSelection,
+        keyword: String
+    ): List<DriveCatalogEntry> {
+        val grouped = linkedMapOf<String, Pair<String, MutableList<Pair<CloudDriveItem, String>>>>()
+        val visited = hashSetOf<String>()
+        var folderCount = 0
+
+        fun isSeasonOrGeneric(name: String): Boolean {
+            val value = name.trim()
+            return value.isBlank() ||
+                Regex("(?i)^(season\\s*\\d+|s\\d{1,2}|disc\\s*\\d+|cd\\s*\\d+|video|videos|media|正片|花絮|特典|第\\s*\\d+\\s*季)$")
+                    .matches(value)
+        }
+
+        fun addVideo(titleValue: String, file: CloudDriveItem, path: String) {
+            val title = titleValue.trim().ifBlank { DriveMediaNameParser.titleFromVideoFile(file.name) }
+            if (title.isBlank() || title == "未命名影视") return
+            val key = title.lowercase()
+            val group = grouped.getOrPut(key) { title to mutableListOf() }
+            group.second.add(file to path)
+        }
+
+        fun walk(folderId: String, folderName: String, depth: Int, inheritedTitle: String, path: String) {
+            if (depth > 7 || folderCount >= 240 || !visited.add(folderId)) return
+            folderCount++
+            val children = list(context, provider, credentialScope, folderId)
+            val currentTitle = when {
+                depth == 0 -> inheritedTitle
+                isSeasonOrGeneric(folderName) -> inheritedTitle
+                else -> folderName.trim()
+            }
+            val videos = children.filter { !it.isDirectory && DriveMediaNameParser.isVideo(it.name) }
+            if (currentTitle.isNotBlank()) videos.forEach { addVideo(currentTitle, it, path) }
+            else videos.forEach { addVideo(DriveMediaNameParser.titleFromVideoFile(it.name), it, path) }
+
+            children.asSequence().filter { it.isDirectory }.take(100).forEach { directory ->
+                val childTitle = if (currentTitle.isNotBlank() && isSeasonOrGeneric(directory.name)) currentTitle
+                    else directory.name.trim()
+                val childPath = listOf(path, directory.name).filter { it.isNotBlank() }.joinToString("/")
+                walk(directory.id, directory.name, depth + 1, childTitle, childPath)
+            }
+        }
+
+        walk(root.folderId, root.folderName, 0, "", root.folderPath)
+        val query = keyword.trim()
+        return grouped.values.mapNotNull { (title, rows) ->
+            val files = rows.map { it.first }
+                .distinctBy { it.id.ifBlank { it.path + it.name } }
+                .sortedWith(compareBy<CloudDriveItem>(
+                    { DriveMediaNameParser.episodeNumber(it.name) ?: Int.MAX_VALUE },
+                    { it.name.lowercase() }
+                ))
+            val matches = query.isBlank() || title.contains(query, true) ||
+                files.any { it.name.contains(query, true) }
+            if (!matches || files.isEmpty()) null else DriveCatalogEntry(
+                title = title,
+                folderPath = rows.firstOrNull()?.second.orEmpty(),
+                files = files,
+                mediaType = if (files.size > 1 || files.any { DriveMediaNameParser.episodeNumber(it.name) != null }) "tv" else "movie"
+            )
+        }.take(200)
+    }
+
+    fun directDownloadUrl(
+        context: Context,
+        provider: String,
+        credentialScope: String,
+        file: CloudDriveItem
+    ): String {
+        val json = when (provider) {
+            "夸克网盘" -> {
+                val cookie = DriveCredentialVault.readCookie(context, provider, credentialScope)
+                    ?: error("夸克登录凭证已丢失，请重新登录")
+                val url = HttpUrl.Builder().scheme("https").host("drive-pc.quark.cn")
+                    .addPathSegments("1/clouddrive/file/download")
+                    .addQueryParameter("pr", "ucpro").addQueryParameter("fr", "pc")
+                    .addQueryParameter("sys", "win32").addQueryParameter("ve", "2.5.56")
+                    .addQueryParameter("ut", "").addQueryParameter("guid", "").build()
+                val body = JSONObject().put("fids", JSONArray().put(file.id))
+                    .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                val request = Request.Builder().url(url).post(body)
+                    .header("Cookie", cookie).header("User-Agent", driveUserAgent)
+                    .header("Origin", "https://pan.quark.cn").header("Referer", "https://pan.quark.cn/")
+                    .header("Accept", "application/json, text/plain, */*").build()
+                executeJson(request, "夸克文件下载地址获取失败")
+            }
+            "UC 网盘" -> {
+                val cookie = DriveCredentialVault.readCookie(context, provider, credentialScope)
+                    ?: error("UC 网盘登录凭证已丢失，请重新登录")
+                val url = HttpUrl.Builder().scheme("https").host("pc-api.uc.cn")
+                    .addPathSegments("1/clouddrive/file/download")
+                    .addQueryParameter("pr", "UCBrowser").addQueryParameter("fr", "pc")
+                    .addQueryParameter("sys", "win32").addQueryParameter("ve", "1.8.8").build()
+                val body = JSONObject().put("fids", JSONArray().put(file.id))
+                    .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+                val request = Request.Builder().url(url).post(body)
+                    .header("Cookie", cookie).header("User-Agent", driveUserAgent)
+                    .header("Origin", "https://drive.uc.cn").header("Referer", "https://drive.uc.cn/")
+                    .header("Accept", "application/json, text/plain, */*").build()
+                executeJson(request, "UC 网盘文件下载地址获取失败")
+            }
+            "百度网盘" -> {
+                val cookie = DriveCredentialVault.readCookie(context, provider, credentialScope)
+                    ?: error("百度网盘登录凭证已丢失，请重新登录")
+                val url = HttpUrl.Builder().scheme("https").host("pan.baidu.com")
+                    .addPathSegments("api/filemetas").addQueryParameter("dlink", "1")
+                    .addQueryParameter("fsids", JSONArray().put(file.id).toString())
+                    .addQueryParameter("web", "5").addQueryParameter("app_id", "250528")
+                    .addQueryParameter("channel", "chunlei").addQueryParameter("clienttype", "0").build()
+                val request = Request.Builder().url(url).get().header("Cookie", cookie)
+                    .header("User-Agent", driveUserAgent).header("Referer", "https://pan.baidu.com/disk/main")
+                    .header("Accept", "application/json, text/plain, */*").build()
+                executeJson(request, "百度网盘文件下载地址获取失败")
+            }
+            "115 网盘" -> {
+                val pickCode = file.pickCode.ifBlank { error("115 文件缺少 pick_code，无法生成播放地址") }
+                val accessToken = Drive115Auth.refresh(context)
+                val body = FormBody.Builder().add("pick_code", pickCode).build()
+                val request = Request.Builder().url("https://proapi.115.com/open/ufile/downurl")
+                    .post(body).header("Authorization", "Bearer $accessToken")
+                    .header("Accept", "application/json").build()
+                executeJson(request, "115 文件下载地址获取失败")
+            }
+            else -> error("当前版本暂不支持 " + provider + " 的视频直链解析")
+        }
+        val code = json.optInt("code", 0)
+        val errno = json.optInt("errno", 0)
+        if (code != 0 || errno != 0) {
+            error(json.optString("message").ifBlank { json.optString("errmsg").ifBlank { provider + " 返回下载地址错误（" + code + "/" + errno + "）" } })
+        }
+        findDownloadUrl(json)?.let { return it }
+        error(provider + " 已返回文件信息，但没有提供可用的视频直链")
+    }
+
+    fun playbackHeaders(context: Context, provider: String, credentialScope: String): Map<String, String> {
+        val headers = linkedMapOf("User-Agent" to driveUserAgent, "Accept" to "*/*")
+        DriveCredentialVault.readCookie(context, provider, credentialScope)
+            ?.takeIf { provider != "115 网盘" && it.isNotBlank() }
+            ?.let { headers["Cookie"] = it }
+        when (provider) {
+            "夸克网盘" -> headers["Referer"] = "https://pan.quark.cn/"
+            "UC 网盘" -> headers["Referer"] = "https://drive.uc.cn/"
+            "百度网盘" -> headers["Referer"] = "https://pan.baidu.com/"
+        }
+        return headers
+    }
+
+    private fun findDownloadUrl(value: Any?): String? {
+        if (value is JSONObject) {
+            for (key in listOf("download_url", "dlink", "down_url", "url", "file_url", "downloadUrl")) {
+                val candidate = value.opt(key)
+                if (candidate is String && candidate.startsWith("http", true)) return candidate
+                findDownloadUrl(candidate)?.let { return it }
+            }
+            val keys = value.keys()
+            while (keys.hasNext()) findDownloadUrl(value.opt(keys.next()))?.let { return it }
+        } else if (value is JSONArray) {
+            for (i in 0 until value.length()) findDownloadUrl(value.opt(i))?.let { return it }
+        } else if (value is String) {
+            val text = value.trim()
+            if (text.startsWith("{")) runCatching { findDownloadUrl(JSONObject(text)) }.getOrNull()?.let { return it }
+            if (text.startsWith("[")) runCatching { findDownloadUrl(JSONArray(text)) }.getOrNull()?.let { return it }
+        }
+        return null
+    }
+
+    private val driveUserAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/132.0.0.0 Safari/537.36"
 
     private fun listQuark(cookie: String, parentId: String): List<CloudDriveItem> {
         val url = HttpUrl.Builder()
@@ -141,7 +327,7 @@ object CloudDriveFolderApi {
         val code = json.optInt("code", 0)
         val status = json.optInt("status", 2000000)
         if (code != 0 && status != 2000000) {
-            error(json.optString("message").ifBlank { "夸克网盘登录状态失效（$code）" })
+            error(json.optString("message").ifBlank { json.optString("errmsg").ifBlank { provider + " 返回下载地址错误（" + code + "/" + errno + "）" } })
         }
         val rows = json.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
         return buildList {
@@ -193,7 +379,7 @@ object CloudDriveFolderApi {
         val code = json.optInt("code", 0)
         val status = json.optInt("status", 2000000)
         if (code != 0 && status != 2000000) {
-            error(json.optString("message").ifBlank { "UC 网盘登录状态失效（$code）" })
+            error(json.optString("message").ifBlank { json.optString("errmsg").ifBlank { provider + " 返回下载地址错误（" + code + "/" + errno + "）" } })
         }
         val rows = json.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
         return buildList {
@@ -292,7 +478,7 @@ object DriveMediaNameParser {
 
     fun episodeNumber(name: String): Int? {
         val stem = name.substringBeforeLast('.', name)
-        return listOf(seasonEpisode, chineseEpisode, episodePrefix, numberedFile)
+        return listOf(seasonEpisode, chineseEpisode, episodePrefix, numberedFile, trailingEpisodeNumber)
             .firstNotNullOfOrNull { regex -> regex.find(stem)?.groupValues?.getOrNull(1)?.toIntOrNull() }
     }
 

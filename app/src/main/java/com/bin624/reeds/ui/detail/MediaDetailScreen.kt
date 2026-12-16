@@ -864,7 +864,8 @@ fun MediaDetailScreen(
                 context.applicationContext,
                 sourceTitle,
                 "",
-                target.sourceSiteName
+                target.sourceSiteName,
+                target.sourceVodId
             ).collect { update ->
                 sourceCompletedSites = update.completedSites
                 sourceTotalSites = update.totalSites
@@ -877,6 +878,8 @@ fun MediaDetailScreen(
                                 site.name.equals(target.resourceName, true)))
                 }.map { it.name }.toSet()
                 fun isPreferredLine(line: com.bin624.reeds.data.source.SourcePlaybackLine): Boolean =
+                    (target.sourceVodId.startsWith("drive:") &&
+                        line.siteName.equals(target.sourceSiteName, true)) ||
                     preferredSiteNames.any { siteName ->
                         line.siteName.equals(siteName, true) ||
                             line.siteName.startsWith("$siteName ·", true) ||
