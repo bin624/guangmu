@@ -258,7 +258,7 @@ object CloudDriveFolderApi {
         val code = json.optInt("code", 0)
         val errno = json.optInt("errno", 0)
         if (code != 0 || errno != 0) {
-            error(json.optString("message").ifBlank { "夸克网盘登录状态失效（" + code + "）" })
+            error(json.optString("message").ifBlank { json.optString("errmsg").ifBlank { provider + " 返回下载地址错误（" + code + "/" + errno + "）" } })
         }
         findDownloadUrl(json)?.let { return it }
         error(provider + " 已返回文件信息，但没有提供可用的视频直链")
@@ -327,7 +327,7 @@ object CloudDriveFolderApi {
         val code = json.optInt("code", 0)
         val status = json.optInt("status", 2000000)
         if (code != 0 && status != 2000000) {
-            error(json.optString("message").ifBlank { "UC 网盘登录状态失效（" + code + "）" })
+            error(json.optString("message").ifBlank { "夸克网盘登录状态失效（" + code + "）" })
         }
         val rows = json.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
         return buildList {
@@ -379,7 +379,7 @@ object CloudDriveFolderApi {
         val code = json.optInt("code", 0)
         val status = json.optInt("status", 2000000)
         if (code != 0 && status != 2000000) {
-            error(json.optString("message").ifBlank { json.optString("errmsg").ifBlank { provider + " 返回下载地址错误（" + code + "/" + errno + "）" } })
+            error(json.optString("message").ifBlank { "UC 网盘登录状态失效（" + code + "）" })
         }
         val rows = json.optJSONObject("data")?.optJSONArray("list") ?: return emptyList()
         return buildList {
