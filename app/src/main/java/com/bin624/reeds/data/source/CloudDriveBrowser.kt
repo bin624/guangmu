@@ -203,18 +203,7 @@ object CloudDriveFolderApi {
             "夸克网盘" -> {
                 val cookie = DriveCredentialVault.readCookie(context, provider, credentialScope)
                     ?: error("夸克登录凭证已丢失，请重新登录")
-                val url = HttpUrl.Builder().scheme("https").host("drive-pc.quark.cn")
-                    .addPathSegments("1/clouddrive/file/download")
-                    .addQueryParameter("pr", "ucpro").addQueryParameter("fr", "pc")
-                    .addQueryParameter("sys", "win32").addQueryParameter("ve", "2.5.56")
-                    .addQueryParameter("ut", "").addQueryParameter("guid", "").build()
-                val body = JSONObject().put("fids", JSONArray().put(file.id))
-                    .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
-                val request = Request.Builder().url(url).post(body)
-                    .header("Cookie", cookie).header("User-Agent", driveUserAgent)
-                    .header("Origin", "https://pan.quark.cn").header("Referer", "https://pan.quark.cn/")
-                    .header("Accept", "application/json, text/plain, */*").build()
-                executeJson(request, "夸克文件下载地址获取失败")
+                quarkDownloadJson(cookie, file.id)
             }
             "UC 网盘" -> {
                 val cookie = DriveCredentialVault.readCookie(context, provider, credentialScope)
@@ -222,7 +211,8 @@ object CloudDriveFolderApi {
                 val url = HttpUrl.Builder().scheme("https").host("pc-api.uc.cn")
                     .addPathSegments("1/clouddrive/file/download")
                     .addQueryParameter("pr", "UCBrowser").addQueryParameter("fr", "pc")
-                    .addQueryParameter("sys", "win32").addQueryParameter("ve", "1.8.8").build()
+                    .addQueryParameter("sys", "win32").addQueryParameter("ve", "1.8.8")
+                    .addQueryParameter("uc_param_str", "").build()
                 val body = JSONObject().put("fids", JSONArray().put(file.id))
                     .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
                 val request = Request.Builder().url(url).post(body)
@@ -250,6 +240,7 @@ object CloudDriveFolderApi {
                 val body = FormBody.Builder().add("pick_code", pickCode).build()
                 val request = Request.Builder().url("https://proapi.115.com/open/ufile/downurl")
                     .post(body).header("Authorization", "Bearer $accessToken")
+                    .header("User-Agent", driveUserAgent)
                     .header("Accept", "application/json").build()
                 executeJson(request, "115 文件下载地址获取失败")
             }
@@ -257,22 +248,95 @@ object CloudDriveFolderApi {
         }
         val code = json.optInt("code", 0)
         val errno = json.optInt("errno", 0)
-        if (code != 0 || errno != 0) {
-            error(json.optString("message").ifBlank { json.optString("errmsg").ifBlank { provider + " 返回下载地址错误（" + code + "/" + errno + "）" } })
+        val status = json.optInt("status", 2000000)
+        val stateFailed = json.has("state") && !json.optBoolean("state", false)
+        val statusFailed = provider in setOf("夸克网盘", "UC 网盘") && status != 0 && status != 2000000
+        if (code != 0 || errno != 0 || stateFailed || statusFailed) {
+            val detail = json.optString("message")
+                .ifBlank { json.optString("errmsg") }
+                .ifBlank { json.optString("error") }
+                .ifBlank { provider + " 返回下载地址错误（code=" + code + ", errno=" + errno + ", status=" + status + "）" }
+            error(detail)
         }
         findDownloadUrl(json)?.let { return it }
         error(provider + " 已返回文件信息，但没有提供可用的视频直链")
     }
 
+    /**
+     * Quark's PC download endpoint can reject otherwise valid file IDs with HTTP 400
+     * when the web client's common query parameters are omitted. Try the current PC
+     * endpoint first, then the browser-compatible drive.quark.cn host as a fallback.
+     */
+    private fun quarkDownloadJson(cookie: String, fileId: String): JSONObject {
+        if (fileId.isBlank()) error("夸克文件 ID 为空，无法获取播放地址")
+        fun request(host: String, fullPcParams: Boolean): Request {
+            val urlBuilder = HttpUrl.Builder()
+                .scheme("https")
+                .host(host)
+                .addPathSegments("1/clouddrive/file/download")
+                .addQueryParameter("pr", "ucpro")
+                .addQueryParameter("fr", "pc")
+                .addQueryParameter("uc_param_str", "")
+                .addQueryParameter("__t", System.currentTimeMillis().toString())
+                .addQueryParameter("__dt", "1000")
+            if (fullPcParams) {
+                urlBuilder.addQueryParameter("sys", "win32")
+                    .addQueryParameter("ve", "2.5.56")
+                    .addQueryParameter("ut", "")
+                    .addQueryParameter("guid", "")
+            }
+            val body = JSONObject().put("fids", JSONArray().put(fileId))
+                .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
+            return Request.Builder()
+                .url(urlBuilder.build())
+                .post(body)
+                .header("Cookie", cookie)
+                .header("User-Agent", driveUserAgent)
+                .header("Origin", "https://pan.quark.cn")
+                .header("Referer", "https://pan.quark.cn/")
+                .header("Accept", "application/json, text/plain, */*")
+                .header("Accept-Language", "zh-CN,zh;q=0.9")
+                .build()
+        }
+
+        var lastError = ""
+        val attempts = listOf(
+            request("drive-pc.quark.cn", true),
+            request("drive.quark.cn", false)
+        )
+        attempts.forEach { candidate ->
+            val attempt = runCatching {
+                executeJson(candidate, "夸克文件下载地址获取失败")
+            }
+            val json = attempt.getOrNull()
+            if (json != null) {
+                val code = json.optInt("code", 0)
+                val status = json.optInt("status", 2000000)
+                val errno = json.optInt("errno", 0)
+                if (code == 0 && errno == 0 && (status == 0 || status == 2000000)) {
+                    return json
+                }
+                lastError = json.optString("message")
+                    .ifBlank { json.optString("errmsg") }
+                    .ifBlank { "接口返回 code=$code、errno=$errno、status=$status" }
+            } else {
+                lastError = attempt.exceptionOrNull()?.message ?: "请求失败"
+            }
+        }
+        error("夸克获取播放地址失败：$lastError")
+    }
+
     fun playbackHeaders(context: Context, provider: String, credentialScope: String): Map<String, String> {
-        val headers = linkedMapOf("User-Agent" to driveUserAgent, "Accept" to "*/*")
+        // Baidu's dlink CDN rejects generic browser user agents for some large video files.
+        val playbackUserAgent = if (provider == "百度网盘") "pan.baidu.com" else driveUserAgent
+        val headers = linkedMapOf("User-Agent" to playbackUserAgent, "Accept" to "*/*")
         DriveCredentialVault.readCookie(context, provider, credentialScope)
             ?.takeIf { provider != "115 网盘" && it.isNotBlank() }
             ?.let { headers["Cookie"] = it }
         when (provider) {
             "夸克网盘" -> headers["Referer"] = "https://pan.quark.cn/"
             "UC 网盘" -> headers["Referer"] = "https://drive.uc.cn/"
-            "百度网盘" -> headers["Referer"] = "https://pan.baidu.com/"
+            "百度网盘" -> headers["Referer"] = "https://pan.baidu.com/disk/home"
         }
         return headers
     }
@@ -458,7 +522,18 @@ object CloudDriveFolderApi {
     private fun executeJson(request: Request, fallback: String): JSONObject =
         client.newCall(request).execute().use { response ->
             val body = response.body?.string().orEmpty()
-            if (!response.isSuccessful) error("$fallback（HTTP ${response.code}）")
+            if (!response.isSuccessful) {
+                val serverMessage = runCatching {
+                    val errorJson = JSONObject(body)
+                    errorJson.optString("message")
+                        .ifBlank { errorJson.optString("errmsg") }
+                        .ifBlank { errorJson.optString("error") }
+                }.getOrNull().orEmpty()
+                val detail = serverMessage.ifBlank {
+                    body.trim().take(140).replace(Regex("\\s+"), " ")
+                }
+                error("$fallback（HTTP ${response.code}${detail.takeIf { it.isNotBlank() }?.let { "：$it" }.orEmpty()}）")
+            }
             runCatching { JSONObject(body) }.getOrElse { error("$fallback：服务器返回内容无法识别") }
         }
 }
