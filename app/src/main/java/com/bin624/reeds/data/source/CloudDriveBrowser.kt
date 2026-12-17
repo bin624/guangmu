@@ -257,7 +257,7 @@ object CloudDriveFolderApi {
         val errno = json.optInt("errno", 0)
         val status = json.optInt("status", 2000000)
         val stateFailed = json.has("state") && !json.optBoolean("state", false)
-        val statusFailed = provider in setOf("夸克网盘", "UC 网盘") && status != 0 && status != 2000000
+        val statusFailed = provider in setOf("夸克网盘", "UC 网盘") && status !in setOf(0, 200, 2000000)
         if (code != 0 || errno != 0 || stateFailed || statusFailed) {
             val detail = json.optString("message")
                 .ifBlank { json.optString("errmsg") }
@@ -320,7 +320,7 @@ object CloudDriveFolderApi {
                 val code = json.optInt("code", 0)
                 val status = json.optInt("status", 2000000)
                 val errno = json.optInt("errno", 0)
-                if (code == 0 && errno == 0 && (status == 0 || status == 2000000)) {
+                if (code == 0 && errno == 0 && status in setOf(0, 200, 2000000)) {
                     return json
                 }
                 lastError = json.optString("message")
