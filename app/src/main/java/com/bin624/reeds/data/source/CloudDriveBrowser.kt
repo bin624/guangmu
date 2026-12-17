@@ -203,7 +203,14 @@ object CloudDriveFolderApi {
             "夸克网盘" -> {
                 val cookie = DriveCredentialVault.readCookie(context, provider, credentialScope)
                     ?: error("夸克登录凭证已丢失，请重新登录")
-                quarkDownloadJson(cookie, file.id)
+                // Refresh the PC cloud-drive session before requesting a playback URL.
+                // Quark's flush endpoint issues __puus, which is also required by its
+                // download CDN's OSS playback authorization callback.
+                val refreshedCookie = QuarkDriveAuth.refreshCookie(cookie)
+                if (refreshedCookie != cookie) {
+                    DriveCredentialVault.saveCookie(context, provider, credentialScope, refreshedCookie)
+                }
+                quarkDownloadJson(refreshedCookie, file.id)
             }
             "UC 网盘" -> {
                 val cookie = DriveCredentialVault.readCookie(context, provider, credentialScope)
@@ -291,7 +298,7 @@ object CloudDriveFolderApi {
                 .url(urlBuilder.build())
                 .post(body)
                 .header("Cookie", cookie)
-                .header("User-Agent", driveUserAgent)
+                .header("User-Agent", quarkDesktopUserAgent)
                 .header("Origin", "https://pan.quark.cn")
                 .header("Referer", "https://pan.quark.cn/")
                 .header("Accept", "application/json, text/plain, */*")
@@ -317,6 +324,7 @@ object CloudDriveFolderApi {
                     return json
                 }
                 lastError = json.optString("message")
+                    .ifBlank { json.optString("msg") }
                     .ifBlank { json.optString("errmsg") }
                     .ifBlank { "接口返回 code=$code、errno=$errno、status=$status" }
             } else {
@@ -362,6 +370,11 @@ object CloudDriveFolderApi {
 
     private val driveUserAgent =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/132.0.0.0 Safari/537.36"
+
+    // Quark checks this client fingerprint on file/download. A generic browser UA
+    // is treated as the guest download channel and can be capped at 50 MiB.
+    private val quarkDesktopUserAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) quark-cloud-drive/2.5.56 Chrome/100.0.4896.160 Electron/18.3.5.12-a038f7b798 Safari/537.36 Channel/pckk_other_ch"
 
     private fun listQuark(cookie: String, parentId: String): List<CloudDriveItem> {
         val url = HttpUrl.Builder()
@@ -526,6 +539,7 @@ object CloudDriveFolderApi {
                 val serverMessage = runCatching {
                     val errorJson = JSONObject(body)
                     errorJson.optString("message")
+                        .ifBlank { errorJson.optString("msg") }
                         .ifBlank { errorJson.optString("errmsg") }
                         .ifBlank { errorJson.optString("error") }
                 }.getOrNull().orEmpty()
