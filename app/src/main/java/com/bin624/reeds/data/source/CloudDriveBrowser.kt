@@ -335,8 +335,13 @@ object CloudDriveFolderApi {
     }
 
     fun playbackHeaders(context: Context, provider: String, credentialScope: String): Map<String, String> {
-        // Baidu's dlink CDN rejects generic browser user agents for some large video files.
-        val playbackUserAgent = if (provider == "百度网盘") "pan.baidu.com" else driveUserAgent
+        // Keep Quark's desktop client fingerprint on the actual media requests too.
+        // Its download CDN may classify a generic browser UA as a guest channel.
+        val playbackUserAgent = when (provider) {
+            "夸克网盘" -> quarkDesktopUserAgent
+            "百度网盘" -> "pan.baidu.com"
+            else -> driveUserAgent
+        }
         val headers = linkedMapOf("User-Agent" to playbackUserAgent, "Accept" to "*/*")
         DriveCredentialVault.readCookie(context, provider, credentialScope)
             ?.takeIf { provider != "115 网盘" && it.isNotBlank() }
