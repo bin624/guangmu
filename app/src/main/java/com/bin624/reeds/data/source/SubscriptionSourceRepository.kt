@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -486,54 +487,102 @@ object SubscriptionSourceRepository {
                     ))
                 }
             }
-        }
 
-        if (driveDescriptor != null) {
-            val resolved = mutableListOf<SourceEpisode>()
-            val fileFailures = java.util.Collections.synchronizedList(mutableListOf<String>())
-            val files = driveDescriptor.files.take(80)
-            val outcomes = withTimeoutOrNull(35_000L) {
-                coroutineScope {
-                    files.map { file ->
-                        async(Dispatchers.IO) {
-                            runCatching {
-                                withTimeoutOrNull(22_000L) {
-                                    CloudDriveFolderApi.directDownloadUrl(
-                                        appContext, driveDescriptor.provider, driveDescriptor.scope, file
-                                    )
-                                } ?: error("获取播放地址超时")
-                            }.onFailure { fileFailures.add(file.name + "：" + (it.message ?: "获取失败")) }
-                                .getOrNull()?.let { url ->
-                                    SourceEpisode(
-                                        DriveMediaNameParser.episodeNumber(file.name)?.let { "第 " + it + " 集" }
-                                            ?: file.name.substringBeforeLast('.', file.name),
-                                        url
-                                    )
+            // Resolve the selected cloud-drive title alongside ordinary subscription sites.
+            // Publish the first usable episode immediately; do not wait for every episode URL.
+            if (driveDescriptor != null) {
+                launch(Dispatchers.IO) {
+                    val files = driveDescriptor.files.take(80)
+                    val headers = CloudDriveFolderApi.playbackHeaders(
+                        appContext, driveDescriptor.provider, driveDescriptor.scope
+                    )
+                    val resolvedByIndex = mutableMapOf<Int, SourceEpisode?>()
+                    val finishedIndices = mutableSetOf<Int>()
+                    val publishMutex = kotlinx.coroutines.sync.Mutex()
+                    val parallelism = Semaphore(4)
+                    var nextContiguousIndex = 0
+
+                    val completedNormally = withTimeoutOrNull(35_000L) {
+                        coroutineScope {
+                            files.forEachIndexed { index, file ->
+                                launch(Dispatchers.IO) {
+                                    val episode = parallelism.withPermit {
+                                        runCatching {
+                                            withTimeoutOrNull(15_000L) {
+                                                CloudDriveFolderApi.directDownloadUrl(
+                                                    appContext, driveDescriptor.provider, driveDescriptor.scope, file
+                                                )
+                                            } ?: error("获取播放地址超时")
+                                        }.onFailure {
+                                            diagnostics.add(file.name + "：" + (it.message ?: "获取失败"))
+                                        }.getOrNull()?.let { url ->
+                                            SourceEpisode(
+                                                DriveMediaNameParser.episodeNumber(file.name)?.let { "第 " + it + " 集" }
+                                                    ?: file.name.substringBeforeLast('.', file.name),
+                                                url
+                                            )
+                                        }
+                                    }
+
+                                    publishMutex.withLock {
+                                        resolvedByIndex[index] = episode
+                                        finishedIndices.add(index)
+                                        while (finishedIndices.contains(nextContiguousIndex)) {
+                                            nextContiguousIndex++
+                                        }
+                                        val readyEpisodes = (0 until nextContiguousIndex)
+                                            .mapNotNull { resolvedByIndex[it] }
+                                        if (readyEpisodes.isNotEmpty()) {
+                                            val driveLine = SourcePlaybackLine(
+                                                driveDescriptor.siteName, readyEpisodes, headers
+                                            )
+                                            synchronized(allLines) {
+                                                allLines.removeAll { it.siteName == driveDescriptor.siteName }
+                                                allLines.add(driveLine)
+                                            }
+                                            send(SubscriptionPlaybackUpdate(
+                                                sites,
+                                                synchronized(allLines) { allLines.toList() },
+                                                completed.get(),
+                                                total,
+                                                failed.get(),
+                                                false,
+                                                synchronized(diagnostics) { diagnostics.toList().take(12) }
+                                            ))
+                                        }
+                                    }
                                 }
+                            }
                         }
-                    }.awaitAll().filterNotNull()
+                        true
+                    } ?: false
+
+                    val readyEpisodes = publishMutex.withLock {
+                        resolvedByIndex.toSortedMap().values.filterNotNull()
+                    }
+                    if (readyEpisodes.isEmpty()) {
+                        failed.incrementAndGet()
+                        if (diagnostics.none { it.startsWith(driveDescriptor.siteName + "：") }) {
+                            diagnostics.add(driveDescriptor.siteName + "：未能获取可播放的视频直链")
+                        }
+                    } else if (!completedNormally) {
+                        diagnostics.add(driveDescriptor.siteName + "：其余集数仍在等待网盘响应")
+                    }
+                    if (files.size < driveDescriptor.files.size) {
+                        diagnostics.add("网盘选集较多，本次最多加载前 80 个视频")
+                    }
+                    val done = completed.incrementAndGet()
+                    send(SubscriptionPlaybackUpdate(
+                        sites,
+                        synchronized(allLines) { allLines.toList() },
+                        done,
+                        total,
+                        failed.get(),
+                        done >= total,
+                        synchronized(diagnostics) { diagnostics.toList().take(12) }
+                    ))
                 }
-            }.orEmpty()
-            resolved.addAll(outcomes)
-            if (resolved.isNotEmpty()) {
-                allLines.add(SourcePlaybackLine(
-                    driveDescriptor.siteName,
-                    resolved,
-                    CloudDriveFolderApi.playbackHeaders(appContext, driveDescriptor.provider, driveDescriptor.scope)
-                ))
-            } else {
-                failed.incrementAndGet()
             }
-            if (fileFailures.isNotEmpty()) {
-                diagnostics.addAll(fileFailures.take(4))
-            }
-            if (files.size < driveDescriptor.files.size) diagnostics.add("网盘选集较多，本次最多加载前 80 个视频")
-            if (resolved.isEmpty() && fileFailures.isEmpty()) diagnostics.add("未能从网盘获取可播放的直链")
-            val done = completed.incrementAndGet()
-            send(SubscriptionPlaybackUpdate(
-                sites, synchronized(allLines) { allLines.toList() }, done, total, failed.get(),
-                done >= total, synchronized(diagnostics) { diagnostics.toList().take(12) }
-            ))
         }
 
         if (total == 0) {
