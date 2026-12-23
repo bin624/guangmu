@@ -86,8 +86,9 @@ object Drive139Auth {
 
     private fun requestJson(url: String, method: String, body: JSONObject, authorization: String, fallback: String): JSONObject {
         val bodyText = body.toString()
-        val builder = Request.Builder().url(url).headers(okhttp3.Headers.headersOf(*requestHeaders(bodyText, authorization)
-            .flatMap { listOf(it.key, it.value) }.toTypedArray()))
+        val headers = okhttp3.Headers.Builder()
+        requestHeaders(bodyText, authorization).forEach { (name, value) -> headers.add(name, value) }
+        val builder = Request.Builder().url(url).headers(headers.build())
         if (method == "POST") {
             builder.post(bodyText.toRequestBody("application/json; charset=utf-8".toMediaType()))
         } else {
