@@ -64,6 +64,31 @@ object DriveCredentialVault {
     fun hasCookie(context: Context, provider: String, scopeKey: String): Boolean =
         !readCookie(context, provider, scopeKey).isNullOrBlank()
 
+    private fun secretStorageKey(provider: String, scopeKey: String): String {
+        val scope = scopeKey.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        return "drive_secret_${providerKey(provider)}_$scope"
+    }
+
+    fun saveSecret(context: Context, provider: String, scopeKey: String, value: String) {
+        require(value.isNotBlank()) { "凭证内容不能为空" }
+        val encrypted = encrypt(value.toByteArray(StandardCharsets.UTF_8))
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(secretStorageKey(provider, scopeKey), Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .apply()
+    }
+
+    fun readSecret(context: Context, provider: String, scopeKey: String): String? = runCatching {
+        val value = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(secretStorageKey(provider, scopeKey), null) ?: return null
+        String(decrypt(Base64.decode(value, Base64.NO_WRAP)), StandardCharsets.UTF_8)
+            .takeIf { it.isNotBlank() }
+    }.getOrNull()
+
+    fun deleteSecret(context: Context, provider: String, scopeKey: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(secretStorageKey(provider, scopeKey)).apply()
+    }
+
     fun deleteCookie(context: Context, provider: String, scopeKey: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .remove(storageKey(provider, scopeKey)).apply()

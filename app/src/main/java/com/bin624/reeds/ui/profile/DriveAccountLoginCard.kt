@@ -56,6 +56,10 @@ internal fun DriveAccountLoginCard(
     credentialScope: String,
     loginUrl: String?
 ) {
+    if (provider == "123 云盘") {
+        Drive123AccountLoginCard(context, credentialScope)
+        return
+    }
     val ink = Color(0xFF292731)
     val muted = Color(0xFF96919D)
     val accent = Color(0xFF39B8B3)

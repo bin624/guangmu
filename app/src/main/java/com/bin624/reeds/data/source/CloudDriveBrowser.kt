@@ -18,7 +18,10 @@ data class CloudDriveItem(
     val isDirectory: Boolean,
     val size: Long = 0L,
     val path: String = "",
-    val pickCode: String = ""
+    val pickCode: String = "",
+    val etag: String = "",
+    val s3KeyFlag: String = "",
+    val fileType: Int = 0
 )
 
 data class DriveCatalogEntry(
@@ -123,6 +126,12 @@ object CloudDriveFolderApi {
                 pickCode = file.pickCode
             )
         }
+        "天翼云盘" -> listTianyi(
+            DriveCredentialVault.readCookie(context, provider, credentialScope)
+                ?: error("天翼云盘尚未登录，请先打开网页登录并读取 Cookie"),
+            folderId.ifBlank { "-11" }
+        )
+        "123 云盘" -> Drive123Auth.list(context, credentialScope, folderId.ifBlank { "0" })
         else -> error("当前版本已保留该网盘登录凭证，但暂未接入 ${provider} 的真实目录接口。")
     }
 
@@ -251,6 +260,22 @@ object CloudDriveFolderApi {
                     .header("Accept", "application/json").build()
                 executeJson(request, "115 文件下载地址获取失败")
             }
+            "天翼云盘" -> {
+                val cookie = DriveCredentialVault.readCookie(context, provider, credentialScope)
+                    ?: error("天翼云盘登录凭证已丢失，请重新登录")
+                val infoUrl = HttpUrl.Builder().scheme("https").host("cloud.189.cn")
+                    .addPathSegments("api/portal/getFileInfo.action")
+                    .addQueryParameter("fileId", file.id).build()
+                val request = Request.Builder().url(infoUrl).get()
+                    .header("Cookie", cookie).header("User-Agent", driveUserAgent)
+                    .header("Referer", "https://cloud.189.cn/")
+                    .header("Accept", "application/json, text/plain, */*").build()
+                val info = executeJson(request, "天翼云盘下载信息获取失败")
+                val raw = info.optString("downloadUrl").ifBlank { info.optString("fileDownloadUrl") }
+                if (raw.isBlank()) error(info.optString("res_message").ifBlank { "天翼云盘未返回下载地址" })
+                JSONObject().put("download_url", resolveRedirectUrl(raw, cookie))
+            }
+            "123 云盘" -> return Drive123Auth.directDownloadUrl(context, credentialScope, file)
             else -> error("当前版本暂不支持 " + provider + " 的视频直链解析")
         }
         val code = json.optInt("code", 0)
@@ -350,6 +375,8 @@ object CloudDriveFolderApi {
             "夸克网盘" -> headers["Referer"] = "https://pan.quark.cn/"
             "UC 网盘" -> headers["Referer"] = "https://drive.uc.cn/"
             "百度网盘" -> headers["Referer"] = "https://pan.baidu.com/disk/home"
+            "天翼云盘" -> headers["Referer"] = "https://cloud.189.cn/"
+            "123 云盘" -> headers["Referer"] = "https://yun.123pan.com/"
         }
         return headers
     }
@@ -535,6 +562,73 @@ object CloudDriveFolderApi {
                 )
             }
         }.sortedWith(compareByDescending<CloudDriveItem> { it.isDirectory }.thenBy { it.name.lowercase() })
+    }
+
+
+    private fun listTianyi(cookie: String, folderId: String): List<CloudDriveItem> {
+        val result = mutableListOf<CloudDriveItem>()
+        var page = 1
+        while (page <= 50) {
+            val url = HttpUrl.Builder().scheme("https").host("cloud.189.cn")
+                .addPathSegments("api/open/file/listFiles.action")
+                .addQueryParameter("pageSize", "60")
+                .addQueryParameter("pageNum", page.toString())
+                .addQueryParameter("mediaType", "0")
+                .addQueryParameter("folderId", folderId)
+                .addQueryParameter("iconOption", "5")
+                .addQueryParameter("orderBy", "lastOpTime")
+                .addQueryParameter("descending", "true")
+                .addQueryParameter("noCache", System.currentTimeMillis().toString())
+                .build()
+            val request = Request.Builder().url(url).get()
+                .header("Cookie", cookie).header("User-Agent", driveUserAgent)
+                .header("Referer", "https://cloud.189.cn/")
+                .header("Accept", "application/json, text/plain, */*").build()
+            val json = executeJson(request, "天翼云盘目录读取失败")
+            val resultCode = json.optInt("res_code", 0)
+            if (resultCode != 0) error(json.optString("res_message").ifBlank { "天翼云盘登录状态失效（" + resultCode + "）" })
+            val catalog = json.optJSONObject("fileListAO") ?: break
+            val folders = catalog.optJSONArray("folderList") ?: JSONArray()
+            val files = catalog.optJSONArray("fileList") ?: JSONArray()
+            for (index in 0 until folders.length()) {
+                val item = folders.optJSONObject(index) ?: continue
+                val id = item.optString("id")
+                val name = item.optString("name")
+                if (id.isNotBlank() && name.isNotBlank()) {
+                    result += CloudDriveItem(id, name, folderId, true, path = name)
+                }
+            }
+            for (index in 0 until files.length()) {
+                val item = files.optJSONObject(index) ?: continue
+                val id = item.optString("id")
+                val name = item.optString("name")
+                if (id.isNotBlank() && name.isNotBlank()) {
+                    result += CloudDriveItem(id, name, folderId, false, size = item.optLong("size"))
+                }
+            }
+            if (folders.length() + files.length() < 60) break
+            page++
+        }
+        return result.sortedWith(compareByDescending<CloudDriveItem> { it.isDirectory }.thenBy { it.name.lowercase() })
+    }
+
+    private fun resolveRedirectUrl(rawUrl: String, cookie: String): String {
+        var current = if (rawUrl.startsWith("//")) "https:" + rawUrl else rawUrl
+        val noRedirectClient = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+        repeat(4) {
+            val request = Request.Builder().url(current).get()
+                .header("Cookie", cookie).header("User-Agent", driveUserAgent)
+                .header("Referer", "https://cloud.189.cn/").header("Accept", "*/*").build()
+            noRedirectClient.newCall(request).execute().use { response ->
+                if (response.code in 300..399) {
+                    val location = response.header("Location") ?: return current
+                    current = response.request.url.resolve(location)?.toString() ?: location
+                } else {
+                    return current
+                }
+            }
+        }
+        return current
     }
 
     private fun executeJson(request: Request, fallback: String): JSONObject =
