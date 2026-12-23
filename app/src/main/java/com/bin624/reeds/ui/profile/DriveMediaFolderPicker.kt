@@ -46,9 +46,10 @@ internal fun DriveMediaFolderPicker(
     provider: String,
     credentialScope: String
 ) {
-    val supported = provider in setOf("夸克网盘", "百度网盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘")
+    val supported = provider in setOf("夸克网盘", "百度网盘", "阿里云盘", "UC 网盘", "115 网盘", "天翼云盘", "123 云盘")
     val rootId = when (provider) {
         "百度网盘" -> "/"
+        "阿里云盘" -> "root"
         "天翼云盘" -> "-11"
         else -> "0"
     }

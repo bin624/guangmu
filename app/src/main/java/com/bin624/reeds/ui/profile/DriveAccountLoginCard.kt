@@ -56,6 +56,10 @@ internal fun DriveAccountLoginCard(
     credentialScope: String,
     loginUrl: String?
 ) {
+    if (provider == "阿里云盘") {
+        DriveAliyunAccountLoginCard(context, credentialScope)
+        return
+    }
     if (provider == "123 云盘") {
         Drive123AccountLoginCard(context, credentialScope)
         return

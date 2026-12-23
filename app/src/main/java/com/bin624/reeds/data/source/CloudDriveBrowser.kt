@@ -132,6 +132,7 @@ object CloudDriveFolderApi {
             folderId.ifBlank { "-11" }
         )
         "123 云盘" -> Drive123Auth.list(context, credentialScope, folderId.ifBlank { "0" })
+        "阿里云盘" -> DriveAliyunAuth.list(context, credentialScope, folderId.ifBlank { "root" })
         else -> error("当前版本已保留该网盘登录凭证，但暂未接入 ${provider} 的真实目录接口。")
     }
 
@@ -276,6 +277,7 @@ object CloudDriveFolderApi {
                 JSONObject().put("download_url", resolveRedirectUrl(raw, cookie))
             }
             "123 云盘" -> return Drive123Auth.directDownloadUrl(context, credentialScope, file)
+            "阿里云盘" -> JSONObject().put("download_url", DriveAliyunAuth.directDownloadUrl(context, credentialScope, file))
             else -> error("当前版本暂不支持 " + provider + " 的视频直链解析")
         }
         val code = json.optInt("code", 0)
@@ -377,6 +379,7 @@ object CloudDriveFolderApi {
             "百度网盘" -> headers["Referer"] = "https://pan.baidu.com/disk/home"
             "天翼云盘" -> headers["Referer"] = "https://cloud.189.cn/"
             "123 云盘" -> headers["Referer"] = "https://yun.123pan.com/"
+            "阿里云盘" -> headers["Referer"] = "https://www.alipan.com/"
         }
         return headers
     }
