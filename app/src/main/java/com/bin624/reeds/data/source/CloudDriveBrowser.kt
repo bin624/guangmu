@@ -21,7 +21,8 @@ data class CloudDriveItem(
     val pickCode: String = "",
     val etag: String = "",
     val s3KeyFlag: String = "",
-    val fileType: Int = 0
+    val fileType: Int = 0,
+    val bizId: String = ""
 )
 
 data class DriveCatalogEntry(
@@ -135,6 +136,7 @@ object CloudDriveFolderApi {
         "阿里云盘" -> DriveAliyunAuth.list(context, credentialScope, folderId.ifBlank { "root" })
         "迅雷网盘" -> DriveThunderAuth.list(context, credentialScope, folderId)
         "移动云盘" -> Drive139Auth.list(context, credentialScope, folderId.ifBlank { "/" })
+        "光鸭云盘" -> DriveGuangYaAuth.list(context, credentialScope, folderId)
         else -> error("当前版本已保留该网盘登录凭证，但暂未接入 ${provider} 的真实目录接口。")
     }
 
@@ -282,6 +284,7 @@ object CloudDriveFolderApi {
             "阿里云盘" -> JSONObject().put("download_url", DriveAliyunAuth.directDownloadUrl(context, credentialScope, file))
             "迅雷网盘" -> JSONObject().put("download_url", DriveThunderAuth.directDownloadUrl(context, credentialScope, file))
             "移动云盘" -> JSONObject().put("download_url", Drive139Auth.directDownloadUrl(context, credentialScope, file))
+            "光鸭云盘" -> JSONObject().put("download_url", DriveGuangYaAuth.directDownloadUrl(context, credentialScope, file))
             else -> error("当前版本暂不支持 " + provider + " 的视频直链解析")
         }
         val code = json.optInt("code", 0)

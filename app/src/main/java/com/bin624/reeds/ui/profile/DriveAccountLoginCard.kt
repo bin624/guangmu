@@ -68,6 +68,10 @@ internal fun DriveAccountLoginCard(
         Drive139AccountLoginCard(context, credentialScope)
         return
     }
+    if (provider == "光鸭云盘") {
+        DriveGuangYaAccountLoginCard(context, credentialScope)
+        return
+    }
     if (provider == "123 云盘") {
         Drive123AccountLoginCard(context, credentialScope)
         return
