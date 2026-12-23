@@ -3,6 +3,7 @@ package com.bin624.reeds.data.source
 import android.content.Context
 import android.util.Base64
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -106,7 +107,7 @@ object Drive123Auth {
         val output = mutableListOf<CloudDriveItem>()
         var page = 1
         while (page <= 30) {
-            val url = HttpUrl.get(FILE_LIST).newBuilder()
+            val url = (FILE_LIST).newBuilder()
                 .addQueryParameter("driveId", "0")
                 .addQueryParameter("limit", "100")
                 .addQueryParameter("next", "0")
@@ -164,11 +165,11 @@ object Drive123Auth {
             .put("type", file.fileType)
             .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
         val response = authorizedJson(
-            context, scope, HttpUrl.get(DOWNLOAD_INFO), "POST", body, "123 云盘播放地址获取失败"
+            context, scope, (DOWNLOAD_INFO), "POST", body, "123 云盘播放地址获取失败"
         )
         var current = response.optJSONObject("data")?.optString("DownloadUrl").orEmpty()
         if (current.isBlank()) error("123 云盘没有返回文件下载地址")
-        val encoded = runCatching { HttpUrl.get(current).queryParameter("params") }.getOrNull()
+        val encoded = runCatching { current.toHttpUrl().queryParameter("params") }.getOrNull()
         if (!encoded.isNullOrBlank()) {
             val decoded = runCatching { String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8) }.getOrNull()
             if (decoded?.startsWith("http", true) == true) current = decoded
@@ -207,7 +208,7 @@ object Drive123Auth {
     }
 
     private fun apiRequest(rawUrl: String, token: String, method: String, body: RequestBody? = null): Request {
-        val request = Request.Builder().url(signedUrl(rawUrl))
+        val request = Request.Builder().url(signedUrlrawUrl.toHttpUrl())
             .header("Authorization", "Bearer " + token)
             .header("Origin", "https://yun.123pan.com")
             .header("Referer", "https://yun.123pan.com/")
@@ -219,7 +220,7 @@ object Drive123Auth {
     }
 
     private fun signedUrl(rawUrl: String): HttpUrl {
-        val original = HttpUrl.get(rawUrl)
+        val original = (rawUrl)
         val random = (Math.random() * 10_000_000).toLong().toString()
         val timestamp = (System.currentTimeMillis() / 1000L).toString()
         val dateFormat = SimpleDateFormat("yyyyMMddHHmm", Locale.US).apply {
