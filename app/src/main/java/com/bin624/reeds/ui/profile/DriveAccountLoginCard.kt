@@ -60,6 +60,10 @@ internal fun DriveAccountLoginCard(
         DriveAliyunAccountLoginCard(context, credentialScope)
         return
     }
+    if (provider == "迅雷网盘") {
+        DriveThunderAccountLoginCard(context, credentialScope)
+        return
+    }
     if (provider == "123 云盘") {
         Drive123AccountLoginCard(context, credentialScope)
         return
