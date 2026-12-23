@@ -32,9 +32,11 @@ object Drive139Auth {
         DriveCredentialVault.deleteSecret(context, PROVIDER, scope)
     }
 
-    private fun md5(value: String): String =
-        MessageDigest.getInstance("MD5").digest(value.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02X".format(it) }
+    private fun md5(value: String, uppercase: Boolean = false): String {
+        val hash = MessageDigest.getInstance("MD5").digest(value.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return if (uppercase) hash.uppercase(Locale.US) else hash
+    }
 
     private fun requestHeaders(body: String, authorization: String): Map<String, String> {
         val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
@@ -45,7 +47,7 @@ object Drive139Auth {
             .replace("%29", ")").replace("%2A", "*").replace("+", "%20")
         val sorted = encoded.toCharArray().sorted().joinToString("")
         val base64 = Base64.encodeToString(sorted.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
-        val sign = md5(md5(base64) + md5(timestamp + ":" + random))
+        val sign = md5(md5(base64) + md5(timestamp + ":" + random), uppercase = true)
         return linkedMapOf(
             "Accept" to "application/json, text/plain, */*",
             "Authorization" to "Basic " + authorization,
