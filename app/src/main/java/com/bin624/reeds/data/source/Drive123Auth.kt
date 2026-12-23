@@ -107,7 +107,7 @@ object Drive123Auth {
         val output = mutableListOf<CloudDriveItem>()
         var page = 1
         while (page <= 30) {
-            val url = (FILE_LIST).newBuilder()
+            val url = FILE_LIST.toHttpUrl().newBuilder()
                 .addQueryParameter("driveId", "0")
                 .addQueryParameter("limit", "100")
                 .addQueryParameter("next", "0")
@@ -165,7 +165,7 @@ object Drive123Auth {
             .put("type", file.fileType)
             .toString().toRequestBody("application/json; charset=utf-8".toMediaType())
         val response = authorizedJson(
-            context, scope, (DOWNLOAD_INFO), "POST", body, "123 云盘播放地址获取失败"
+            context, scope, DOWNLOAD_INFO.toHttpUrl(), "POST", body, "123 云盘播放地址获取失败"
         )
         var current = response.optJSONObject("data")?.optString("DownloadUrl").orEmpty()
         if (current.isBlank()) error("123 云盘没有返回文件下载地址")
@@ -208,7 +208,7 @@ object Drive123Auth {
     }
 
     private fun apiRequest(rawUrl: String, token: String, method: String, body: RequestBody? = null): Request {
-        val request = Request.Builder().url(signedUrlrawUrl.toHttpUrl())
+        val request = Request.Builder().url(signedUrl(rawUrl))
             .header("Authorization", "Bearer " + token)
             .header("Origin", "https://yun.123pan.com")
             .header("Referer", "https://yun.123pan.com/")
@@ -220,7 +220,7 @@ object Drive123Auth {
     }
 
     private fun signedUrl(rawUrl: String): HttpUrl {
-        val original = (rawUrl)
+        val original = rawUrl.toHttpUrl()
         val random = (Math.random() * 10_000_000).toLong().toString()
         val timestamp = (System.currentTimeMillis() / 1000L).toString()
         val dateFormat = SimpleDateFormat("yyyyMMddHHmm", Locale.US).apply {
