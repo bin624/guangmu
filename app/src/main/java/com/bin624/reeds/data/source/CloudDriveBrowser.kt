@@ -134,6 +134,7 @@ object CloudDriveFolderApi {
         "123 云盘" -> Drive123Auth.list(context, credentialScope, folderId.ifBlank { "0" })
         "阿里云盘" -> DriveAliyunAuth.list(context, credentialScope, folderId.ifBlank { "root" })
         "迅雷网盘" -> DriveThunderAuth.list(context, credentialScope, folderId)
+        "移动云盘" -> Drive139Auth.list(context, credentialScope, folderId.ifBlank { "/" })
         else -> error("当前版本已保留该网盘登录凭证，但暂未接入 ${provider} 的真实目录接口。")
     }
 
@@ -280,6 +281,7 @@ object CloudDriveFolderApi {
             "123 云盘" -> return Drive123Auth.directDownloadUrl(context, credentialScope, file)
             "阿里云盘" -> JSONObject().put("download_url", DriveAliyunAuth.directDownloadUrl(context, credentialScope, file))
             "迅雷网盘" -> JSONObject().put("download_url", DriveThunderAuth.directDownloadUrl(context, credentialScope, file))
+            "移动云盘" -> JSONObject().put("download_url", Drive139Auth.directDownloadUrl(context, credentialScope, file))
             else -> error("当前版本暂不支持 " + provider + " 的视频直链解析")
         }
         val code = json.optInt("code", 0)
@@ -383,6 +385,7 @@ object CloudDriveFolderApi {
             "123 云盘" -> headers["Referer"] = "https://yun.123pan.com/"
             "阿里云盘" -> headers["Referer"] = "https://www.alipan.com/"
             "迅雷网盘" -> headers["User-Agent"] = DriveThunderAuth.downloadUserAgent()
+            "移动云盘" -> headers["Referer"] = "https://yun.139.com/"
         }
         return headers
     }

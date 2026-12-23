@@ -64,6 +64,10 @@ internal fun DriveAccountLoginCard(
         DriveThunderAccountLoginCard(context, credentialScope)
         return
     }
+    if (provider == "移动云盘") {
+        Drive139AccountLoginCard(context, credentialScope)
+        return
+    }
     if (provider == "123 云盘") {
         Drive123AccountLoginCard(context, credentialScope)
         return
