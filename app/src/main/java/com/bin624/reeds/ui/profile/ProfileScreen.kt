@@ -1068,7 +1068,10 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching {
             val array = org.json.JSONArray()
-            resources.filter { it.type == if (selectedTab == "直播") "直播源" else "影视资源采集站" }.forEach { item ->
+            resources.filter { item ->
+                if (selectedTab == "直播") item.type == "直播源"
+                else item.type in ResourceTypes && item.type != "直播源"
+            }.forEach { item ->
                 array.put(org.json.JSONObject().apply {
                     put("id", item.id); put("type", item.type); put("name", item.name)
                     put("address", item.address); put("remark", item.remark); put("account", item.account)
@@ -1115,13 +1118,13 @@ private fun ResourceConfigManagerScreen(onBack: () -> Unit, mode: String = "all"
                     .ifBlank { importedCollectorSites.firstOrNull()?.address.orEmpty() }
                 val itemName = item.optString("name").trim()
                 if (itemAddress.isBlank() || itemName.isBlank()) { skipped++; continue }
-                if (resources.any { it.type == expectedType && it.address.trim().equals(itemAddress, true) }) { skipped++; continue }
+                if (resources.any { it.type == importedType && it.address.trim().equals(itemAddress, true) }) { skipped++; continue }
                 var id = item.optLong("id", System.currentTimeMillis() + i)
                 if (id <= 0 || resources.any { it.id == id }) id = System.currentTimeMillis() + i
                 val providers = item.optJSONArray("driveProviders") ?: org.json.JSONArray()
                 val statuses = item.optJSONObject("driveStatuses") ?: org.json.JSONObject()
                 resources.add(ManagedResource(
-                    id, expectedType, itemName, itemAddress, item.optString("remark"),
+                    id, importedType, itemName, itemAddress, item.optString("remark"),
                     item.optString("account"), item.optString("secret"), item.optString("format"),
                     (0 until providers.length()).map { providers.optString(it) }.filter { it in DriveProviders },
                     DriveProviders.mapNotNull { provider -> statuses.optString(provider).takeIf { it.isNotBlank() }?.let { provider to it } }.toMap(),
